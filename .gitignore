@@ -1,0 +1,9 @@
+/CLAUDE.md
+/.claude/
+/cmem/local/
+/cmem/review-issues.md
+/upstream/
+/out/
+/dist/
+*.exe
+*.test

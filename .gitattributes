@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.wasm binary
+*.bin binary
+*.exe binary
+*.g4b binary
+*.sh text eol=lf
+*.wat text eol=lf
+*.wast text eol=lf
+*.go text eol=lf
