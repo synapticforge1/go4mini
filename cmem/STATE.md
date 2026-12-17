@@ -1,22 +1,18 @@
 # STATE: go4mini
 
-Updated: 2026-12-17, end of the first session (setup, scope, all first owner decisions)
+Updated: 2026-12-17, O-08 built (the VM runs TinyGo's wasm), C70 closed
 
 ## Version
 - Released: nothing
-- `main` pushed to GitHub (`f8e591f`, 2026-12-17)
-- Working branch: `feat/o07-reuse-audit` (the O-07 audit; not committed yet)
+- `main` pushed to GitHub with O-08 (2026-12-17)
+- Working branch: `main` (O-08 merged)
 
 ## Now
-- The scope: open-work.md, phases 0 to 8. Nothing is built.
-- Every first-session question is decided (DD-01 to DD-21, design-decisions.md): Go's library and modules
-  used as is; Goose arenas plus a small heap; wasm plus extensions as the bytecode; one OS thread per program;
-  `go/types` + `x/tools/go/ssa`; the latest installed Go (go1.27.5); a Go-native wasm encoder; cgo later;
-  size ≤ min(Go, TinyGo); BSD 3-Clause.
-- Letter C70 (joining the workspace) written into the workspace; the workspace session commits it.
-- O-07 done: reuse-audit.md. Take Go std + x/tools; port TinyGo's loader once. DD-22 (owner): go4mini's own
-  runtime contract; Go is the only upstream tracked. New: O-08 (VM first, on TinyGo's wasm), O-25.
-- Shape: architecture.md. Baseline (go1.27.5, TinyGo 0.45.0, win-x64): baseline-tinygo.md.
+- The VM exists (vm.md): wasm decoder, compiler to a flat form, explicit-stack interpreter, WASI preview 1
+  (no file system), `go4mini wasm run`. 8 TinyGo-built programs give native Go's stdout and exit code.
+- VM size: 292,352 bytes built by TinyGo, 1,957,888 by Go (win-x64). Compute speed not measured yet.
+- Decisions DD-01 to DD-22 all decided (design-decisions.md); reuse plan in reuse-audit.md.
+- Owner asked about a CLI REPL: recorded as O-65 (needs the compiler in-process; the VM side is ready).
 
 ## Review
 - Run for: none in progress
@@ -25,15 +21,15 @@ Updated: 2026-12-17, end of the first session (setup, scope, all first owner dec
 - Platforms passed: none
 
 ## Next
-1. O-08: the VM first, run against TinyGo's `wasip1` output.
-2. O-02 and O-03: the gap corpus (`go test std` and popular modules under Go and TinyGo).
-3. O-05 and O-06: the two spikes, measured, then deleted.
-4. O-10 to O-13: `go.mod`, layout, CI, CLI skeleton.
-5. O-90: verify the workspace's answer to C70.
+1. O-10 to O-13: finish the layout, CI (testing.md is the gate until then), the CLI surface.
+2. O-73 / O-74: a real validator and the spec testsuite, before any untrusted module is loaded.
+3. O-05: the extension spike (goroutine switch native vs asyncify-lowered), measured.
+4. O-02 / O-03: the gap corpus.
+5. O-20 / O-21: the loader and front end, the start of go4mini's own compiler.
 
 ## Waiting on owner
-- Whether to commit the O-07 branch and merge it to `main`.
+- Nothing.
 
 ## Read next
-- open-work.md: the scope
-- architecture.md: before designing any part
+- vm.md: the VM as built
+- testing.md: the gate

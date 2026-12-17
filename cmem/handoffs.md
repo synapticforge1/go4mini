@@ -7,7 +7,7 @@ item. go4mini never commits in the workspace; the workspace session commits what
 
 ## Open letters go4mini created
 
-- **C70** · 2026-12-17 · go4mini joins the workspace (DD-21) · `../workspace/cmem/letters/C70.md` · follow-up O-90
+- None. (C70, joining the workspace, was closed by go4mini on 2026-12-17; archive/closed-before-0.1.0.md.)
 
 ## Drafts not yet sent
 

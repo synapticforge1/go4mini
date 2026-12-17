@@ -1,6 +1,7 @@
 # open-work.md: the scope, as open items
 
-Last verified: 2026-12-17. The full list of what go4mini needs, scoped in the first session. Nothing is started.
+Last verified: 2026-12-17. The full list of what go4mini needs, scoped in the first session. The VM's first
+increment is built (O-08, closed; vm.md); everything listed here is still open.
 IDs are stable: when an item closes it moves to `archive/` with its ID. The shape is in architecture.md; the
 decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused in reuse-audit.md.
 "Gate" means the item ends with a check that fails.
@@ -15,10 +16,9 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-05** Spike for DD-11: a tiny wasm interpreter with one go4mini extension (goroutine switch) run natively,
   against the same program lowered to standard wasm (asyncify-style); measure speed and size on five programs.
   Delete the spike after; keep the numbers.
-- **O-08** VM first (reuse-audit.md): build the go4mini VM against TinyGo's `wasip1` output (standard wasm,
-  `gc=precise`, `scheduler=asyncify`) before go4mini's compiler exists; TinyGo's output is the first test
-  input and size comparison.
-- **O-06** Spike for DD-12: a 500-line VM core built by TinyGo with `-gc=leaking`; measure its size per platform.
+- **O-06** The VM's own size (DD-12): win-x64 measured (292,352 bytes, TinyGo default collector; vm.md). Left:
+  the other five platforms, and a build without TinyGo's collector (`-gc=leaking` fails to link on
+  windows/amd64 in TinyGo 0.45; try `-gc=none` or the next TinyGo).
 
 ## Phase 1: repository and tooling
 
@@ -82,6 +82,10 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-63** Attach from another process to one program's channels: pipe / named pipe / Unix socket transport;
   who may attach (the trust model; an owner question when it comes up).
 - **O-64** Isolate lifecycle: start, stop, crash containment, resource limits (memory, goroutines, CPU).
+- **O-65** A CLI REPL (asked by the owner 2026-12-17): `go4mini repl` keeps one live instance and compiles
+  each entry as Go against the session so far (declarations kept, expressions printed). Needs the compiler
+  (O-21, O-70) in-process; Go's rules (unused variables and imports, `package main`) need a session wrapper,
+  as gore or yaegi do (REFERENCE). The VM side exists: instances keep state between calls.
 
 ## Phase 7: the WebAssembly track (DD-04, DD-18)
 
@@ -104,7 +108,6 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 
 ## Workspace items
 
-- **O-90** Letter C70 (joining the workspace): verify the workspace's answer, then close it (go4mini created it).
 - **O-91** Letter H49 (attribution in tests and committed binaries) applies to every project: follow it from
   the first test fixture.
 - **O-92** Fill `review-process.md`'s slots before the first release.
