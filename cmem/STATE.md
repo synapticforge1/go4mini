@@ -1,11 +1,11 @@
 # STATE: go4mini
 
-Updated: 2026-12-17, O-08 built (the VM runs TinyGo's wasm), C70 closed
+Updated: 2026-12-17, O-10 and O-41 done (layout, README, third-party ledger)
 
 ## Version
 - Released: nothing
-- `main` pushed to GitHub with O-08 (2026-12-17)
-- Working branch: `main` (O-08 merged)
+- `main` pushed to GitHub with O-10 (2026-12-17)
+- Working branch: `main` (O-10 merged)
 
 ## Now
 - The VM exists (vm.md): wasm decoder, compiler to a flat form, explicit-stack interpreter, WASI preview 1
@@ -21,7 +21,7 @@ Updated: 2026-12-17, O-08 built (the VM runs TinyGo's wasm), C70 closed
 - Platforms passed: none
 
 ## Next
-1. O-10 to O-13: finish the layout, CI (testing.md is the gate until then), the CLI surface.
+1. O-11 to O-13: CI (testing.md is the gate until then), the release, the CLI surface.
 2. O-73 / O-74: a real validator and the spec testsuite, before any untrusted module is loaded.
 3. O-05: the extension spike (goroutine switch native vs asyncify-lowered), measured.
 4. O-02 / O-03: the gap corpus.
@@ -32,4 +32,5 @@ Updated: 2026-12-17, O-08 built (the VM runs TinyGo's wasm), C70 closed
 
 ## Read next
 - vm.md: the VM as built
+- layout.md: where things live
 - testing.md: the gate

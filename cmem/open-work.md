@@ -22,9 +22,6 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 
 ## Phase 1: repository and tooling
 
-- **O-10** `go.mod` (module path `github.com/synapticforge1/go4mini`, `go 1.27`: the latest installed, DD-17;
-  a new Go version is a go4mini release of its own), layout per the
-  workspace skeleton: `cmd/go4mini/`, `internal/`, `vm/`, `rt/`, `tests/`, `scripts/`.
 - **O-11** CI (`.github/workflows/ci.yml`): build, vet, test, the size gate, the compat gate; Bun for scripts.
 - **O-12** Release workflow: tag → GitHub Release from CI (Tooling rule 9); SemVer with the surface snapshot.
 - **O-13** The CLI: `go4mini build | run | vm | wasm build | wasm run | inspect | test | version`.
@@ -53,7 +50,6 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 
 - **O-40** Bytecode (DD-11): WebAssembly plus go4mini's extensions; define each extension, its encoding,
   its validator rule and its lowering to standard wasm; versioned.
-- **O-41** Third-party adoption: checklist and ledger for any module used (`third_party/LICENSES.md`).
 - **O-42** Interpreter loop, calls, defer / panic / recover, closures, interfaces, type switches.
 - **O-43** Scheduler: goroutines, channels, `select`, timers, `sync` primitives, deadlock detection.
 - **O-44** Host bridge per OS: files, processes (`os/exec`, a TinyGo gap), env, time, signals, net poller.

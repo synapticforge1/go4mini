@@ -6,6 +6,7 @@ Read STATE.md first. Open another file only when the task matches its line.
 - [open-work.md](open-work.md): when choosing the next item or picking one up; the whole scope
 - [design-decisions.md](design-decisions.md): when a change touches a decision, or an owner question
 - [architecture.md](architecture.md): before designing or building any part of the compiler, VM or runtime
+- [layout.md](layout.md): before adding a directory or package; where things live and why
 - [vm.md](vm.md): before touching `internal/`; the VM as built, its measurements and gaps
 - [testing.md](testing.md): before running or adding tests; the gate commands and baselines
 - [reuse-audit.md](reuse-audit.md): before writing a component; what is taken, ported, read or new

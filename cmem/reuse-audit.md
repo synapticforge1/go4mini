@@ -6,7 +6,7 @@ non-test `.go` lines, measured that day. "Unmeasured" means nobody has counted i
 
 ## Verdicts
 
-- **TAKE:** a pinned dependency, used as published. Goes through the adoption checklist (O-41).
+- **TAKE:** a pinned dependency, used as published. Goes through the adoption checklist (`third_party/LICENSES.md`).
 - **PORT:** source copied once into go4mini and adapted; go4mini then owns it and never re-syncs it (DD-22).
   The file keeps its licence header and is listed in NOTICE.
 - **REFERENCE:** read to learn the semantics; nothing copied (reading is free under the workspace's rules).

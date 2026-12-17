@@ -51,6 +51,12 @@ They are linked, not copied: `working-rules.md`, `tooling-rules.md` (rules 1 to 
   (`baseline-tinygo.md` found two programs that build under TinyGo and do not work).
 - Every speed or size claim is measured, with the toolchain versions and the date.
 
+## Third-party code
+
+- Reading any project is free. Copying or adapting even a few lines first runs the adoption checklist in
+  `third_party/LICENSES.md` and adds a ledger entry; a new `go.mod` requirement counts as an adoption.
+- Code taken from TinyGo is ported once and never re-synced (DD-22); Go is the only upstream tracked.
+
 ## Memory
 
 - `cmem/` is the single home of project memory; `README.md` is the public user doc, not memory.
