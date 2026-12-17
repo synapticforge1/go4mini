@@ -7,3 +7,8 @@
   Following it up is O-90.
 - **O-07** (closed 2026-12-17) Reuse audit (DD-06): what to take from Go, x/tools and TinyGo, with licences.
   Result: reuse-audit.md; it raised DD-22 and added O-08 and O-25.
+- **O-08** (closed 2026-12-17) VM first: the VM runs TinyGo's wasip1 output before go4mini's compiler exists.
+  Built: `internal/wasm`, `internal/vm`, `internal/wasi`, `internal/run`, `cmd/go4mini`; 8 TinyGo programs run
+  with native Go's stdout and exit code, on the Go-built and the TinyGo-built VM (292,352 bytes). vm.md.
+- **O-90** (closed 2026-12-17) Letter C70 verified and closed by go4mini: `projects.md:119`,
+  `layout-and-packaging.md:49` in the workspace; file moved to the workspace's `archive/letters/C70.md`.

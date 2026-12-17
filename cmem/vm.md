@@ -1,0 +1,50 @@
+# vm.md: the go4mini VM as built (item O-08, first increment)
+
+Last verified: 2026-12-17, go1.27.5, TinyGo 0.45.0, win-x64. What exists in `internal/`, how it works, and what
+it does not do yet. The design it grows into is architecture.md; the gaps below map to open items.
+
+## Packages
+
+- `internal/wasm`: the binary decoder (`Decode`) and the module types. Checks section structure and order,
+  LEB128 ranges, element formats 0 to 7, data formats 0 to 2. Rejects shared memory and memory64.
+- `internal/vm`: `compile.go` turns each function body into a flat instruction list; `exec.go` interprets it;
+  `instance.go` instantiates (imports, globals, memory, tables, segments, start) and exposes `Call`.
+- `internal/wasi`: WASI preview 1 host: args, environ, clocks, fd_write/fd_read on stdio, fd_fdstat_get,
+  random_get, poll_oneoff (clock sleeps), proc_exit. Other preview 1 calls return ENOSYS; no file system.
+- `internal/run`: decode + instantiate + `_start`, returning the exit code (shared by CLI and tests).
+- `cmd/go4mini`: `go4mini wasm run <file.wasm> [args...]`, `go4mini version`.
+
+## How it executes
+
+- **Explicit stacks.** One `[]uint64` value stack and a `[]frame` call stack per instance; guest calls never
+  use Go's stack, so deep guest recursion cannot overflow the host, and a goroutine switch (the DD-11
+  extension, O-40) becomes a swap of stacks. Limits: 16 Mi value slots, 100,000 frames (`vm.Limits`).
+- **Compiled control flow.** Stack heights are static, so every branch carries its target pc, the height to
+  restore and the number of values it moves (`opBr`, `opBrIf`, `opBrTable`); `if`/`else` become jumps.
+- Numeric and memory instructions keep their WebAssembly opcodes; 0xFC ops are 0x100 + sub-opcode.
+- Traps are Go errors (`*vm.Trap`, spec messages); no `panic`/`recover`, which keeps the TinyGo build simple.
+  An instance stays usable after a trap.
+- Supported: MVP, multi-value blocks, sign extension, saturating truncation, bulk memory, reference types
+  (funcref tables), `select` with types. Not yet: tail calls, SIMD, threads, multiple memories, memory64,
+  exceptions, imported memories / tables / globals.
+
+## Measured (2026-12-17, win-x64)
+
+- `tests/tinygo_test.go`: 8 programs (hello, fmtfloat, goroutines, jsonreflect, generics, regexpbig, template,
+  control) built by TinyGo for wasip1, run on the VM: stdout and exit code equal to native Go for all 8.
+- The same 8 on the VM built by TinyGo (`tinygo build -opt=z -no-debug`): all equal to native.
+- `fmtfloat.wasm`: VM stdout byte-identical to wazero v1.9.0's interpreter (a one-time oracle run).
+- VM binary: 1,957,888 bytes built by Go (`-trimpath -ldflags="-s -w"`); **292,352 bytes built by TinyGo**.
+  `-gc=leaking` does not link on windows/amd64 in TinyGo 0.45 (`undefined symbol: tinygo_scanstack`).
+- Wall time per program (3 runs): VM 77 to 101 ms (Go build), 93 to 122 ms (TinyGo build); wazero interpreter
+  256 to 613 ms; native 67 to 135 ms. These are dominated by process start on this machine; compute speed is
+  not measured yet (O-83).
+- Inverted (working-rules § gate): `f64.min` made `max` and `i32.add` made `sub` on a copy; unit tests failed
+  with `min(0, -0) = 0; want -0` and a wrong `sum(100)`; the TinyGo programs trapped. Source restored, cmp equal.
+
+## Known gaps (each is an item)
+
+- No full validator: the compiler checks stack heights and indices, not types (O-73, O-74). Do not load
+  untrusted modules until the validator and the spec testsuite pass.
+- No file system, sockets or preopens in WASI (O-44); no extensions yet (O-40); no wazero cross-run in CI (O-75).
+- The trap exit code is 1 for now; the CLI surface is not fixed (O-13).

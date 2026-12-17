@@ -37,6 +37,15 @@ These are the numbers go4mini must beat. Re-measure before quoting them after a 
 | fmt.Println | 2,427,297 | 192,040 |
 | encoding/json | 4,381,551 | 1,039,679 |
 
+## Found while building the VM (O-08, 2026-12-17)
+
+- **`int` is 32 bits in TinyGo's wasm.** `fmt.Println(1<<62)` builds with Go but TinyGo wasip1 refuses it
+  ("overflows"). Go's own wasm port keeps a 64-bit `int`; go4mini follows 64-bit Go (O-30).
+- **Out-of-range float-to-int conversion saturates in TinyGo** (`int64(6.02e23)` is MaxInt64; gc on amd64
+  gives MinInt64). The Go spec leaves it implementation-defined; programs that depend on it differ.
+- **`-gc=leaking` does not link on windows/amd64** (`undefined symbol: tinygo_scanstack`). The VM's TinyGo
+  build uses the default collector for now (vm.md).
+
 ## What this says about the premise
 
 - TinyGo 0.45 is much less restricted than its older reputation: 10 of 12 feature probes ran the same as Go.
