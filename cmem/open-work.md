@@ -1,0 +1,106 @@
+# open-work.md: the scope, as open items
+
+Last verified: 2026-12-17. The full list of what go4mini needs, scoped in the first session. Nothing is started.
+IDs are stable: when an item closes it moves to `archive/` with its ID. The shape is in architecture.md; the
+owner questions (DD-10 to DD-21) in design-decisions.md. "Gate" means the item ends with a check that fails.
+
+## Phase 0: decide and measure (before any compiler code)
+
+- **O-01** Owner answers DD-14 to DD-21 (DD-06 and DD-10 to DD-13 decided 2026-12-17). Items marked (DD-x)
+  depend on that answer.
+- **O-02** Gap corpus: run `go test` over every std package and a list of popular modules under Go and TinyGo
+  0.45; record pass / fail / build-fail per package. This replaces "where TinyGo is restricted" with a list.
+- **O-03** Module list: the 100 most-imported modules (owner may name others), plus their `unsafe` /
+  `go:linkname` / cgo / assembly use. Grows the corpus and says which modules go4mini can never run.
+- **O-04** Size budget: where Go's and TinyGo's bytes go (runtime, type data, pclntab, reflect, std code).
+- **O-05** Spike for DD-11: a tiny wasm interpreter with one go4mini extension (goroutine switch) run natively,
+  against the same program lowered to standard wasm (asyncify-style); measure speed and size on five programs.
+  Delete the spike after; keep the numbers.
+- **O-07** Reuse audit (DD-06): what to take as is from Go (`go/*`, `go list`), `x/tools` and TinyGo (its
+  GOROOT overlay loader, runtime, reflect, scheduler), and what must be new; each with its licence.
+- **O-06** Spike for DD-12: a 500-line VM core built by TinyGo with `-gc=leaking`; measure its size per platform.
+
+## Phase 1: repository and tooling
+
+- **O-10** `go.mod` (module path `github.com/synapticforge1/go4mini`, Go version per DD-17), layout per the
+  workspace skeleton: `cmd/go4mini/`, `internal/`, `vm/`, `rt/`, `tests/`, `scripts/`.
+- **O-11** CI (`.github/workflows/ci.yml`): build, vet, test, the size gate, the compat gate; Bun for scripts.
+- **O-12** Release workflow: tag → GitHub Release from CI (Tooling rule 9); SemVer with the surface snapshot.
+- **O-13** The CLI: `go4mini build | run | vm | wasm build | wasm run | inspect | test | version`.
+
+## Phase 2: front end and IR
+
+- **O-20** Package loader (DD-06): the installed `go` command does modules, vendoring and build tags; go4mini
+  merges GOROOT with its overlay packages as TinyGo does, under its own GOOS/GOARCH pair.
+- **O-21** Front end (DD-15): `go/types` + SSA, generics instantiated, range-over-func, all of the language
+  through the target Go version.
+- **O-22** go4mini IR: typed SSA, its verifier, a text dump for tests.
+- **O-23** Whole-program dead-code elimination, including methods reachable only through interfaces or
+  reflect (`MethodByName` keeps all exported methods of reachable types, as `gc`'s linker does).
+- **O-24** Escape analysis on the IR, with a `-m`-style report diffable against `go build -gcflags=-m`.
+
+## Phase 3: memory (DD-10)
+
+- **O-30** Linear-memory layout identical to 64-bit `gc` (sizes, alignment, struct padding, interfaces).
+- **O-31** Scope arenas: placement pass, entry and exit code, loop scopes, panics that unwind past a restore.
+- **O-32** Heap: free-list allocator, size classes, precise mark-sweep, roots from frames and globals.
+- **O-33** Cleanups, finalizers, `weak`, `unique`, `runtime.GC`, MemStats, GC tuning knobs.
+- **O-34** Gate: allocation and leak tests; a test that each arena placement is never a use-after-free.
+
+## Phase 4: the VM
+
+- **O-40** Bytecode (DD-11): WebAssembly plus go4mini's extensions; define each extension, its encoding,
+  its validator rule and its lowering to standard wasm; versioned.
+- **O-41** Third-party adoption: checklist and ledger for any module used (`third_party/LICENSES.md`).
+- **O-42** Interpreter loop, calls, defer / panic / recover, closures, interfaces, type switches.
+- **O-43** Scheduler: goroutines, channels, `select`, timers, `sync` primitives, deadlock detection.
+- **O-44** Host bridge per OS: files, processes (`os/exec`, a TinyGo gap), env, time, signals, net poller.
+- **O-45** Parallelism model (DD-14).
+- **O-46** The VM built by TinyGo (DD-12), later by go4mini itself (self-hosting gate: it builds itself).
+
+## Phase 5: runtime and standard library
+
+- **O-50** go4mini's `runtime` package: the API Go code calls, and every `go:linkname` target the std library
+  pulls from it.
+- **O-51** `reflect`: full API, `Call`, `MethodByName`, `StructOf`, `FuncOf`, with compact type data (where
+  TinyGo grows to 1.2 to 2.1 MB; baseline-tinygo.md).
+- **O-52** Assembly replacement: `purego` paths or VM intrinsics for crypto, math/big, bytealg, hash.
+- **O-53** `syscall`, `os`, `time`, `net`, `os/exec` on each host; `runtime/pprof` and `runtime/trace` real or
+  refused at build time (never a silent stub, as TinyGo's pprof is).
+- **O-54** Gate: `go test std` pass rate against `gc`, per package, ratcheted (a pass never silently drops).
+
+## Phase 6: shipping modes
+
+- **O-60** Embedded mode: VM + program in one executable; strip what the program cannot reach.
+- **O-61** Hosted mode: `go4mini vm` process, program files, one isolate per program (DD-13).
+- **O-62** A program's channel set (DD-13): several channels per program linking it to the VM's host side;
+  value copying, typed endpoints, back-pressure, close. Gate: no channel can be reached from another program.
+- **O-63** Attach from another process to one program's channels: pipe / named pipe / Unix socket transport;
+  who may attach (the trust model; an owner question when it comes up).
+- **O-64** Isolate lifecycle: start, stop, crash containment, resource limits (memory, goroutines, CPU).
+
+## Phase 7: the WebAssembly track (DD-04, DD-18)
+
+- **O-70** wasm back end (the only back end, DD-11): IR → core module with extensions; the lowering pass that
+  turns extensions into standard wasm (asyncify-style goroutines, host imports).
+- **O-71** Encoder / assembler in Go; WAT text in and out for tests (DD-18).
+- **O-72** WASI preview 1 host interface; the `.wit` sidecar per the loaders' SPEC.
+- **O-73** The wasm runtime is the VM (DD-11): validator, interpreter, WASI, for standard and extended modules.
+- **O-74** Conformance: the WebAssembly spec testsuite (wasmtk vendors it; read it by path, read-only).
+- **O-75** Cross-run gate: the same `.wasm` on go4mini's runtime, wazero, wasmrt and wazmrt.
+- **O-76** Toolkit commands like wasmtk's: `inspect`, `validate`, `wat`, size report.
+
+## Phase 8: compatibility and size gates (run from Phase 2 on)
+
+- **O-80** Compat gate: the O-02 corpus, per package, go4mini vs `gc`; recorded baseline that only ratchets up.
+- **O-81** Size gate: exact ceilings per sample program and mode, against DD-20's targets and TinyGo's numbers.
+- **O-82** Platforms: the six workspace IDs; `platforms.md` matrix; `win-x64` first (the dev machine).
+- **O-83** Benchmarks: start time, throughput, memory against `gc` and TinyGo; measured, never assumed.
+
+## Workspace items
+
+- **O-89** Confirm with the owner the agent's reading of DD-11 (wasm as the bytecode, extensions for the rest).
+- **O-90** Send the joining letter (handoffs.md) once the owner approves it (DD-21).
+- **O-91** Letter H49 (attribution in tests and committed binaries) applies to every project: follow it from
+  the first test fixture.
+- **O-92** Fill `review-process.md`'s slots before the first release.
