@@ -36,9 +36,12 @@ it does not do yet. The design it grows into is architecture.md; the gaps below 
 - `fmtfloat.wasm`: VM stdout byte-identical to wazero v1.9.0's interpreter (a one-time oracle run).
 - VM binary: 1,957,888 bytes built by Go (`-trimpath -ldflags="-s -w"`); **292,352 bytes built by TinyGo**.
   `-gc=leaking` does not link on windows/amd64 in TinyGo 0.45 (`undefined symbol: tinygo_scanstack`).
-- VM as wasip1 (TinyGo, `-opt=z -no-debug`): 257,477 bytes on win-x64, 257,493 on linux-x64 (the Code section
-  differs by host; each host's build is byte-identical between runs): the size gate's ceilings (testing.md).
-  The VM runs its own wasm build: `go4mini wasm run go4mini-vm.wasm version` prints the version, exit 0.
+- As wasip1 (TinyGo, `-opt=z -no-debug`): the VM alone (`internal/probe/vmrun`) 257,012 bytes on win-x64,
+  257,028 on linux-x64; the whole command 282,653 / 282,669 (the Code section differs by host; each host's
+  build is byte-identical between runs): the size gate's ceilings (testing.md). The VM runs its own wasm build:
+  `go4mini wasm run go4mini-cli.wasm version` prints the version, exit 0.
+- The command's tools cost 25 KB over the VM (O-13): `main` 12 KB (inspect, option parsing, 2 KB of help text),
+  strconv and friends about 3 KB. Found with `tinygo build -size full` (needs debug info: drop `-no-debug`).
 - Size findings (DD-20): `runtime/debug.ReadBuildInfo` costs 29 KB under TinyGo (so only gc builds read it);
   a usage text built from a table costs about 700 bytes over a constant; the `name` custom section (about 10 KB,
   4%) stays in the wasm even with `-no-debug`.

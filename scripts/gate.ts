@@ -67,7 +67,7 @@ const steps: Step[] = [
   { name: "vet", check: cmd(["go", "vet", "./..."]) },
   { name: "unit (internal, cmd: the surface test included)", check: cmd(["go", "test", "./internal/...", "./cmd/...", "-count=1"]) },
   { name: "compat (TinyGo-built programs on the VM)", check: cmd(["go", "test", "./tests", "-count=1"], { GO4MINI_REQUIRE_TINYGO: "1" }) },
-  { name: "size (the VM's ceiling)", check: cmd(["bun", "scripts/size-gate.ts"]) },
+  { name: "size (the VM alone, the whole command)", check: cmd(["bun", "scripts/size-gate.ts"]) },
   { name: "scripts (bun test)", check: cmd(["bun", "test", "scripts/"]) },
   { name: "memory (cmem limits)", check: cmd(["bun", "scripts/check-cmem.ts"]) },
   { name: "privacy", check: privacy },

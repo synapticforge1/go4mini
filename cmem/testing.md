@@ -11,7 +11,7 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
 | vet | `go vet ./...` | exit 0 (`upstream/tinygo` is its own module, outside `./...`) |
 | unit | `go test ./internal/... ./cmd/... -count=1` | exit 0; includes the surface test (release.md) |
 | compat | `go test ./tests -count=1`, `GO4MINI_REQUIRE_TINYGO=1` | exit 0; 8 subtests PASS; no TinyGo is a failure |
-| size | `bun scripts/size-gate.ts` | the VM as wasip1 is within this platform's line of `tests/size-ceiling.txt` |
+| size | `bun scripts/size-gate.ts` | the VM alone and the whole command, as wasip1, within `tests/size-ceiling.txt` |
 | scripts | `bun test scripts/` | exit 0 (16 tests of `ci-release.ts` against a mock GitHub, proxy and sumdb) |
 | memory | `bun scripts/check-cmem.ts` | exit 0 |
 | privacy | `git grep` over tracked and untracked files | no machine path, no address but allowed ones (below) |
@@ -24,10 +24,13 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
   commit trailer's no-reply address.
 - Privacy: personal tokens are extra patterns in `cmem/local/privacy-patterns.txt` (gitignored, one extended regex
   a line); without the file the step says it ran the generic patterns only.
-- The size ceiling is one line per platform ID. A wasm build is byte-identical between runs on one host, but
-  TinyGo's builds differ by host: linux-x64 is 16 bytes bigger than win-x64 in the Code section (2026-12-17).
-  It only moves on purpose: `bun scripts/size-gate.ts --update` on that platform, committed with the reason. When
-  the gate says the VM is under its ceiling, lower it. It stands in for O-81 until the compiler exists.
+- Size ceilings, one line per artifact and platform ID: `go4mini-vm.wasm` is `internal/probe/vmrun`, the VM and
+  WASI alone (what ships with a program); `go4mini-cli.wasm` is the whole command. A wasm build is byte-identical
+  between runs on one host, but TinyGo's builds differ by host: linux-x64 is 16 bytes bigger than win-x64 in the
+  Code section (2026-12-17; measure linux-x64 in WSL). A ceiling only moves on purpose: `--update` on that
+  platform, committed with the reason. When the gate says an artifact is under its ceiling, lower it. It stands
+  in for O-81 until the compiler exists.
+- Never put a `.go` file under `out/`: it is gitignored but inside the module, and `go vet ./...` compiles it.
 - Every new test is inverted once (break the code on purpose, watch it fail for the right reason).
-- Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM tests and 2 CLI tests; compat 8
+- Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM tests and 12 CLI tests; compat 8
   subtests; scripts 16 tests.
