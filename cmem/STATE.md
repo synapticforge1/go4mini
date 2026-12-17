@@ -4,8 +4,7 @@ Updated: 2026-12-17, end of the first session (setup, scope, all first owner dec
 
 ## Version
 - Released: nothing
-- Working branch: `chore/owner-answers-2026-12-17` (DD-11, DD-14 to DD-21; not committed yet)
-- `main`: setup and the first answers merged (`0b1f9f7`); not pushed
+- Working branch: `main`; the setup and every first-session decision merged (`696865a`); not pushed
 
 ## Now
 - The scope: open-work.md, phases 0 to 8. Nothing is built.
@@ -30,7 +29,7 @@ Updated: 2026-12-17, end of the first session (setup, scope, all first owner dec
 5. O-90: verify the workspace's answer to C70.
 
 ## Waiting on owner
-- Whether to commit this branch and merge it to `main`; whether to push.
+- Whether to push `main` to GitHub.
 
 ## Read next
 - open-work.md: the scope
