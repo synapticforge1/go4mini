@@ -36,9 +36,12 @@ it does not do yet. The design it grows into is architecture.md; the gaps below 
 - `fmtfloat.wasm`: VM stdout byte-identical to wazero v1.9.0's interpreter (a one-time oracle run).
 - VM binary: 1,957,888 bytes built by Go (`-trimpath -ldflags="-s -w"`); **292,352 bytes built by TinyGo**.
   `-gc=leaking` does not link on windows/amd64 in TinyGo 0.45 (`undefined symbol: tinygo_scanstack`).
-- VM as wasip1 (TinyGo, `-opt=z -no-debug`): 257,344 bytes, byte-identical across builds; the CI size gate's
-  ceiling (testing.md). The VM runs its own wasm build: `go4mini wasm run go4mini-vm.wasm version` prints the
-  version, exit 0.
+- VM as wasip1 (TinyGo, `-opt=z -no-debug`): 257,477 bytes on win-x64, 257,493 on linux-x64 (the Code section
+  differs by host; each host's build is byte-identical between runs): the size gate's ceilings (testing.md).
+  The VM runs its own wasm build: `go4mini wasm run go4mini-vm.wasm version` prints the version, exit 0.
+- Size findings (DD-20): `runtime/debug.ReadBuildInfo` costs 29 KB under TinyGo (so only gc builds read it);
+  a usage text built from a table costs about 700 bytes over a constant; the `name` custom section (about 10 KB,
+  4%) stays in the wasm even with `-no-debug`.
 - Wall time per program (3 runs): VM 77 to 101 ms (Go build), 93 to 122 ms (TinyGo build); wazero interpreter
   256 to 613 ms; native 67 to 135 ms. These are dominated by process start on this machine; compute speed is
   not measured yet (O-83).

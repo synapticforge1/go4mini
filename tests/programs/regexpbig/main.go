@@ -16,8 +16,8 @@ import (
 
 func main() {
 	re := regexp.MustCompile(`(\w+)@(\w+)\.com`)
-	fmt.Println(re.FindAllStringSubmatch("a@b.com, c@d.com, bad@x.org", -1))
-	fmt.Println(re.ReplaceAllString("mail me: joe@site.com", "<$2>"))
+	fmt.Println(re.FindAllStringSubmatch("a@example.com, c@example.com, bad@example.org", -1))
+	fmt.Println(re.ReplaceAllString("mail me: joe@example.com", "<$2>"))
 
 	f := new(big.Int)
 	f.MulRange(1, 50)

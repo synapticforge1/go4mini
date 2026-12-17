@@ -50,10 +50,12 @@ fails to load or traps.
 ## Test
 
 ```
-go vet ./...
-go test ./internal/...
-go test ./tests        # needs TinyGo on PATH; builds each program in tests/programs with Go and TinyGo
+bun scripts/gate.ts    # every check, in order; needs Go, TinyGo and Bun on PATH
 ```
+
+The gate formats, vets and unit-tests the code, then builds each program in `tests/programs` with Go and with
+TinyGo, runs the TinyGo build on the VM and compares the output. It also checks the VM's size against
+`tests/size-ceiling.txt`. Releases are described in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
