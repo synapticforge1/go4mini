@@ -1,6 +1,14 @@
 module: github.com/synapticforge1/go4mini
-command: go4mini wasm run <file.wasm> [args...]
+command: go4mini wasm run [options] <file.wasm> [args...]
+command: go4mini inspect <file.wasm>
 command: go4mini version
+command: go4mini help [command]
+option: go4mini wasm run --env NAME=VALUE
+option: go4mini wasm run --max-memory-pages N
+option: go4mini wasm run --max-call-depth N
+option: go4mini wasm run --
 exit: 0 success; wasm run: the program's own exit code
-exit: 1 load error or trap
+exit: 1 a file cannot be read, or a module cannot be loaded, or it trapped
 exit: 2 usage error
+output: version: one line, "go4mini " and the version
+output: inspect: for people; the layout may change in any release

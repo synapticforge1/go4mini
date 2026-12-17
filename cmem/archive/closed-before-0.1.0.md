@@ -18,5 +18,10 @@
   linux-x64, the size gate red because TinyGo's Linux build is 16 bytes bigger), then removed by the owner's
   word in O-12: the workspace rule is that tests run locally and CI only publishes. Its gate became
   `scripts/gate.ts`; its size ceiling became one line per platform.
+- **O-13** (closed 2026-12-17) The CLI as far as it can work today: `help` (and `-h` everywhere), `wasm run`
+  with `--env`, `--max-memory-pages`, `--max-call-depth`, `--`; `inspect`; `version`. `build | run | test |
+  wasm build` come with O-70, `vm` with O-61, `repl` with O-65: a command enters the surface when it works.
+  The size gate split into the VM alone and the whole command (testing.md); the command's tools cost 25 KB.
+  12 CLI tests, 12 one-line mutants each caught (commit `b709f4e` says 13 tests; it is 12).
 - **O-90** (closed 2026-12-17) Letter C70 verified and closed by go4mini: `projects.md:119`,
   `layout-and-packaging.md:49` in the workspace; file moved to the workspace's `archive/letters/C70.md`.

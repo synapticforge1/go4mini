@@ -24,7 +24,6 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 
 - **O-12** Release (release.md): built 2026-12-17 and rehearsed locally; closes when the first release's run on
   GitHub is green (checks, tag, page, proxy, install as a user). Before it: O-92 (the review set's slots).
-- **O-13** The CLI: `go4mini build | run | vm | wasm build | wasm run | inspect | test | version`.
 
 ## Phase 2: front end and IR
 
@@ -86,13 +85,14 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 ## Phase 7: the WebAssembly track (DD-04, DD-18)
 
 - **O-70** wasm back end (the only back end, DD-11): IR → core module with extensions; the lowering pass that
-  turns extensions into standard wasm (asyncify-style goroutines, host imports).
+  turns extensions into standard wasm (asyncify-style goroutines, host imports). Brings the commands
+  `go4mini build | run | test | wasm build` (O-13 left them out until they work; each is a surface change).
 - **O-71** Encoder / assembler in Go; WAT text in and out for tests (DD-18).
 - **O-72** WASI preview 1 host interface; the `.wit` sidecar per the loaders' SPEC.
 - **O-73** The wasm runtime is the VM (DD-11): validator, interpreter, WASI, for standard and extended modules.
 - **O-74** Conformance: the WebAssembly spec testsuite (wasmtk vendors it; read it by path, read-only).
 - **O-75** Cross-run gate: the same `.wasm` on go4mini's runtime, wazero, wasmrt and wazmrt.
-- **O-76** Toolkit commands like wasmtk's: `inspect`, `validate`, `wat`, size report.
+- **O-76** Toolkit commands like wasmtk's: `validate`, `wat`, a size report (`inspect` exists since O-13).
 
 ## Phase 8: compatibility and size gates (run from Phase 2 on)
 

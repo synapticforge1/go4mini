@@ -39,13 +39,22 @@ tinygo build -opt=z -no-debug -o go4mini ./cmd/go4mini
 ## Use
 
 ```
-go4mini wasm run program.wasm [args...]
+go4mini wasm run [options] program.wasm [args...]
+go4mini inspect program.wasm
 go4mini version
+go4mini help [command]
 ```
 
 `program.wasm` is a WASI preview 1 command module, for example one built with
 `tinygo build -target=wasip1 -o program.wasm .`. The exit code is the program's own; it is 1 when the module
-fails to load or traps.
+fails to load or traps, and 2 when the command line is wrong.
+
+The program gets no environment variables and no file system unless you say so. `--env NAME=VALUE` passes a
+variable (repeat it for more). `--max-memory-pages N` and `--max-call-depth N` limit the memory and the call
+depth. Options go before the file; everything after the file goes to the program.
+
+`go4mini inspect` lists a module's sections and their sizes, its imports, exports and memory. The listing is
+meant for reading, and its layout may change.
 
 ## Test
 

@@ -11,9 +11,11 @@ copied from it (loader-go is MIT under a personal name; go4mini is BSD-3, DD-16)
   github.com/synapticforge1/go4mini/cmd/go4mini@vX.Y.Z` builds it with Go; `go4mini version` then prints vX.Y.Z
   (read from the build information; a TinyGo build skips that, 29 KB, and takes `-ldflags -X main.version=`).
 - The surface (workspace layout-and-packaging.md, the compatibility gate, Rule 1, "CLI"): `api-surface.txt`, the
-  module path, every command, every exit code. `cmd/go4mini/surface_test.go` renders it (`-update` rewrites it) and
-  checks main.go's usage text against its command table. Later: flags, the bytecode format version, the `.wit`
-  sidecar (review-process.md). A surface change is its own commit, before the bump (Rule 5).
+  module path, every command, every option, every exit code, and which outputs a script may parse (`version`:
+  yes; `inspect`: no). `cmd/go4mini/surface_test.go` holds them as tables, renders the file (`-update` rewrites
+  it) and checks main.go's constant help texts against the tables both ways, so nothing documented escapes the
+  surface. Later: the bytecode format version, the `.wit` sidecar (review-process.md). A surface change is its
+  own commit, before the bump (Rule 5): O-13's was `b709f4e`. A command is added only when it works.
 - The version lives nowhere else: CHANGELOG.md's top `## [vX.Y.Z]` heading arms a release in CI.
 
 ## How a release runs
@@ -55,7 +57,9 @@ what is done). Never a new tag for the same code, never a moved tag.
   for its reason; bump minor from nothing stamped v0.1.0; release pushed main with no tag. After a fake v0.1.0
   tag and a removed command: patch refused (floor major, no row), minor refused without the row and passed with
   it (Rule 6, v0.1.0's 8 programs GREEN), major passed. With i32.add broken, a patch was refused (RED).
-- Unmeasured on GitHub: `checks` runs on the next push of main; tag, page and publish on the first release.
+- 2026-12-17, release.yml's first run (50180766853, `632f5e2`): `checks` green, "not a release"; tag, page
+  and publish skipped, as they should be.
+- Unmeasured on GitHub: tag, page and publish, until the first release.
 
 ## Release History
 
