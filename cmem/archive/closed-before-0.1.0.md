@@ -10,5 +10,9 @@
 - **O-08** (closed 2026-12-17) VM first: the VM runs TinyGo's wasip1 output before go4mini's compiler exists.
   Built: `internal/wasm`, `internal/vm`, `internal/wasi`, `internal/run`, `cmd/go4mini`; 8 TinyGo programs run
   with native Go's stdout and exit code, on the Go-built and the TinyGo-built VM (292,352 bytes). vm.md.
+- **O-10** (closed 2026-12-17) `go.mod` (`go 1.27`, no requirements) and the repo layout: layout.md; README
+  rewritten for users; the planned `vm/` and `rt/` became `internal/vm/` and a future `goroot/` (layout.md).
+- **O-41** (closed 2026-12-17) The adoption checklist and component ledger: `third_party/LICENSES.md` (no
+  component adopted yet). Each future adoption follows it (working-rules.md § Third-party code).
 - **O-90** (closed 2026-12-17) Letter C70 verified and closed by go4mini: `projects.md:119`,
   `layout-and-packaging.md:49` in the workspace; file moved to the workspace's `archive/letters/C70.md`.

@@ -20,7 +20,7 @@ An agent gathers evidence for a 🗓️ item and stops; it never decides one.
   repo; modules resolve through the `go` command (`go.mod`, `go.sum`, the proxy, vendoring); go4mini replaces
   only the packages it must (runtime, reflect internals, syscall per host, assembly) through an overlay, as
   TinyGo does. Reuse existing code (Go's `go/*` packages, `x/tools`, TinyGo's BSD-licensed parts) before
-  writing new code; each reuse goes through the adoption checklist (O-41).
+  writing new code; each reuse goes through the adoption checklist (`third_party/LICENSES.md`).
 - **DD-10 · 2026-12-17** 🔒 **Goose where the compiler can prove it, a small heap for the rest** (owner: "I agree";
   the same choice as the workspace's letter H48 option A). Constants and strings need no allocator; values that
   provably stay in their scope live in a scope arena freed at function or loop exit; values that escape go to a
@@ -53,7 +53,7 @@ An agent gathers evidence for a 🗓️ item and stops; it never decides one.
   from running several programs, each isolated (DD-13). So each program's arenas and heap have one writer, the
   collector stops one thread, and no write barriers or atomics are needed inside a heap.
 - **DD-15 · 2026-12-17** 🔒 **Front end: `go/types` plus `golang.org/x/tools/go/ssa`**, pinned (owner: "I agree"),
-  as TinyGo does. `x/tools` goes through the adoption checklist (O-41).
+  as TinyGo does. `x/tools` goes through the adoption checklist (`third_party/LICENSES.md`).
 - **DD-17 · 2026-12-17** 🔒 **The target is the latest installed Go** (owner: "the latest installed version, then
   we will create a new release for a new go version"). Today go1.27.5. When a new Go is installed, go4mini
   moves to it in a release of its own; it does not chase several Go versions at once.
