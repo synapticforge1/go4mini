@@ -1,7 +1,7 @@
-# architecture.md: the proposed shape of go4mini (a proposal; nothing is built)
+# architecture.md: the shape of go4mini (decided 2026-12-17; nothing is built)
 
-Last verified: 2026-12-17. A design for the owner, written in the first session. DD-06, DD-10 to DD-13 are
-decided; the rest (DD-14 to DD-21) are open in design-decisions.md, and this file assumes the lean on each.
+Last verified: 2026-12-17. The design, written in the first session; every choice it rests on (DD-01 to
+DD-21) was decided by the owner the same day (design-decisions.md). Nothing is built.
 
 ## The pipeline
 
@@ -23,11 +23,11 @@ decided; the rest (DD-14 to DD-21) are open in design-decisions.md, and this fil
 
 Nothing of Go's library or module system is reimplemented (DD-06): go4mini replaces only the packages it must.
 
-## Memory (DD-10, lean (b))
+## Memory (DD-10, DD-14)
 
 - **Flat linear memory** per isolate, laid out as Go lays out 64-bit values, so `unsafe.Sizeof`,
   `unsafe.Offsetof`, `encoding/binary` tricks and syscall structs behave as under `gc`. The same model is
-  WebAssembly's linear memory, which is why DD-11's option (b) is cheap.
+  WebAssembly's linear memory, which is why wasm as the bytecode (DD-11) is cheap.
 - **Constants and string literals:** read-only data, no allocator. Strings are immutable in Go already.
 - **Values that never escape** (escape analysis proves it): a Goose-style scope arena. Save the bump pointer at
   function entry (and per loop iteration), restore it at every exit. Cost: two pointer moves per scope.

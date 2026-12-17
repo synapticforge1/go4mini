@@ -2,12 +2,11 @@
 
 Last verified: 2026-12-17. The full list of what go4mini needs, scoped in the first session. Nothing is started.
 IDs are stable: when an item closes it moves to `archive/` with its ID. The shape is in architecture.md; the
-owner questions (DD-10 to DD-21) in design-decisions.md. "Gate" means the item ends with a check that fails.
+decisions (DD-01 to DD-21, all decided 2026-12-17) in design-decisions.md. "Gate" means the item ends with a
+check that fails.
 
-## Phase 0: decide and measure (before any compiler code)
+## Phase 0: measure (before any compiler code)
 
-- **O-01** Owner answers DD-14 to DD-21 (DD-06 and DD-10 to DD-13 decided 2026-12-17). Items marked (DD-x)
-  depend on that answer.
 - **O-02** Gap corpus: run `go test` over every std package and a list of popular modules under Go and TinyGo
   0.45; record pass / fail / build-fail per package. This replaces "where TinyGo is restricted" with a list.
 - **O-03** Module list: the 100 most-imported modules (owner may name others), plus their `unsafe` /
@@ -22,7 +21,8 @@ owner questions (DD-10 to DD-21) in design-decisions.md. "Gate" means the item e
 
 ## Phase 1: repository and tooling
 
-- **O-10** `go.mod` (module path `github.com/synapticforge1/go4mini`, Go version per DD-17), layout per the
+- **O-10** `go.mod` (module path `github.com/synapticforge1/go4mini`, `go 1.27`: the latest installed, DD-17;
+  a new Go version is a go4mini release of its own), layout per the
   workspace skeleton: `cmd/go4mini/`, `internal/`, `vm/`, `rt/`, `tests/`, `scripts/`.
 - **O-11** CI (`.github/workflows/ci.yml`): build, vet, test, the size gate, the compat gate; Bun for scripts.
 - **O-12** Release workflow: tag → GitHub Release from CI (Tooling rule 9); SemVer with the surface snapshot.
@@ -55,7 +55,7 @@ owner questions (DD-10 to DD-21) in design-decisions.md. "Gate" means the item e
 - **O-42** Interpreter loop, calls, defer / panic / recover, closures, interfaces, type switches.
 - **O-43** Scheduler: goroutines, channels, `select`, timers, `sync` primitives, deadlock detection.
 - **O-44** Host bridge per OS: files, processes (`os/exec`, a TinyGo gap), env, time, signals, net poller.
-- **O-45** Parallelism model (DD-14).
+- **O-45** One OS thread per program (DD-14); a VM thread pool runs many programs in parallel.
 - **O-46** The VM built by TinyGo (DD-12), later by go4mini itself (self-hosting gate: it builds itself).
 
 ## Phase 5: runtime and standard library
@@ -68,6 +68,8 @@ owner questions (DD-10 to DD-21) in design-decisions.md. "Gate" means the item e
 - **O-53** `syscall`, `os`, `time`, `net`, `os/exec` on each host; `runtime/pprof` and `runtime/trace` real or
   refused at build time (never a silent stub, as TinyGo's pprof is).
 - **O-54** Gate: `go test std` pass rate against `gc`, per package, ratcheted (a pass never silently drops).
+- **O-55** cgo (DD-19): in scope, later. First the owner's design discussions; nothing is built before them.
+  Until then, cgo packages are refused at build time with a clear message, never a silent stub.
 
 ## Phase 6: shipping modes
 
@@ -93,14 +95,14 @@ owner questions (DD-10 to DD-21) in design-decisions.md. "Gate" means the item e
 ## Phase 8: compatibility and size gates (run from Phase 2 on)
 
 - **O-80** Compat gate: the O-02 corpus, per package, go4mini vs `gc`; recorded baseline that only ratchets up.
-- **O-81** Size gate: exact ceilings per sample program and mode, against DD-20's targets and TinyGo's numbers.
+- **O-81** Size gate (DD-20): per corpus program and form, go4mini's output ≤ min(Go, TinyGo), both re-measured
+  on the same run with the installed toolchains; embedded executable vs native, standard `.wasm` vs `wasip1`.
 - **O-82** Platforms: the six workspace IDs; `platforms.md` matrix; `win-x64` first (the dev machine).
 - **O-83** Benchmarks: start time, throughput, memory against `gc` and TinyGo; measured, never assumed.
 
 ## Workspace items
 
-- **O-89** Confirm with the owner the agent's reading of DD-11 (wasm as the bytecode, extensions for the rest).
-- **O-90** Send the joining letter (handoffs.md) once the owner approves it (DD-21).
+- **O-90** Letter C70 (joining the workspace): verify the workspace's answer, then close it (go4mini created it).
 - **O-91** Letter H49 (attribution in tests and committed binaries) applies to every project: follow it from
   the first test fixture.
 - **O-92** Fill `review-process.md`'s slots before the first release.

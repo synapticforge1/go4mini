@@ -26,7 +26,7 @@ An agent gathers evidence for a 🗓️ item and stops; it never decides one.
   provably stay in their scope live in a scope arena freed at function or loop exit; values that escape go to a
   small precise collector in the VM's linear memory. Not Go's concurrent collector. architecture.md § Memory.
 - **DD-11 · 2026-12-17** 🔒 **The DD-10 structure applied to the bytecode** (owner: "Can we utilize the DD-10
-  structure for this?"). The agent's reading, recorded for the owner to confirm: WebAssembly IS the bytecode
+  structure for this?"; the reading below confirmed by the owner the same day: "yes"). WebAssembly IS the bytecode
   wherever standard wasm can express the program, as Goose arenas are the default wherever escape analysis
   allows; a small set of go4mini extensions covers the rest (goroutine switching, channel and `select`
   primitives, the host bridge), as the heap covers what escapes. The go4mini VM runs the extended form
@@ -43,27 +43,33 @@ An agent gathers evidence for a 🗓️ item and stops; it never decides one.
   own set of channels linking it to the VM and its host side, and may use several; no channel is shared
   between programs, and there is no program-to-program channel. Each program has its own heap and
   goroutines. Still open: who may attach to a program's channels from outside the VM process (trust, O-63).
+- **DD-16 · 2026-12-17** 🔒 **The licence stays BSD 3-Clause, "Copyright (c) 2026, synapticforge1"** (owner:
+  "keep BSD 3-Clause"), matching Go and TinyGo. Under DD-06 the standard library is not copied into this repo;
+  a file ported or borrowed from Go or TinyGo keeps its own BSD 3-Clause notice (per-file header, and a NOTICE
+  listing it). This differs from the workspace floor (MIT text first, the MIT and Apache triad, licensor
+  "Jon Marcum"); the workspace records the difference (letter C70, item 4).
+- **DD-14 · 2026-12-17** 🔒 **One OS thread per program** (owner: "I agree, because we are going to use the goose
+  memory style layout"). A program's goroutines run on one OS thread (GOMAXPROCS=1 semantics); parallelism comes
+  from running several programs, each isolated (DD-13). So each program's arenas and heap have one writer, the
+  collector stops one thread, and no write barriers or atomics are needed inside a heap.
+- **DD-15 · 2026-12-17** 🔒 **Front end: `go/types` plus `golang.org/x/tools/go/ssa`**, pinned (owner: "I agree"),
+  as TinyGo does. `x/tools` goes through the adoption checklist (O-41).
+- **DD-17 · 2026-12-17** 🔒 **The target is the latest installed Go** (owner: "the latest installed version, then
+  we will create a new release for a new go version"). Today go1.27.5. When a new Go is installed, go4mini
+  moves to it in a release of its own; it does not chase several Go versions at once.
+- **DD-18 · 2026-12-17** 🔒 **A Go-native wasm encoder and WAT reader** (owner: "I agree"); no binaryang. wazero is
+  a behavioural oracle in tests only, never a dependency of the product.
+- **DD-19 · 2026-12-17** 🔒 **cgo is in scope, later** (owner: "it is in scope, but we will add it later and have
+  many discussions on how to implement"). Nothing is designed or built for it until those discussions; the
+  design must not close the door (e.g. the VM's host bridge keeps room for calls into C). Item O-55.
+- **DD-20 · 2026-12-17** 🔒 **Size target: smaller than the smaller of Go and TinyGo** (owner: "the smallest
+  between go and tinygo"). For every program in the size corpus, go4mini's output must be no larger than
+  min(Go, TinyGo) for the same program and the same form: an embedded executable against both native builds,
+  a standard `.wasm` against both `wasip1` builds. Measured on 2026-12-17 that minimum was TinyGo's in every
+  case (baseline-tinygo.md). The size gate (O-81) re-measures both toolchains; it never uses a stale number.
+- **DD-21 · 2026-12-17** 🔒 **go4mini joins the workspace** (owner: "yes"). Letter C70 sent to the workspace the
+  same day (the workspace's rule lets a project add an item itself; the workspace session commits it).
 
 ## 🗓️ OWNER: questions still open
 
-- **DD-14 · Parallelism inside one program.** (a) Goroutines of one program run on one OS thread (GOMAXPROCS=1
-  semantics), and parallelism comes from running several programs; the collector stays simple. (b) True
-  parallel goroutines, which needs a thread-safe heap and a collector that stops many threads. *Lean:* (a) first.
-- **DD-15 · The front end.** (a) `go/types` from the standard library plus `golang.org/x/tools/go/ssa` (the Go
-  team's module; TinyGo uses it), pinned. (b) Our own SSA builder. *Lean:* (a), which DD-06 now points to.
-- **DD-16 · The licence.** DD-06 answers how Go's code is used: the standard library is not copied into this
-  repo, so its notice is needed only on files go4mini ports or borrows (from Go or TinyGo, both BSD 3-Clause,
-  per-file headers and NOTICE). Still to confirm: keep `LICENSE` as BSD 3-Clause naming "synapticforge1"
-  (matching Go and TinyGo), or move to the workspace floor (MIT text first, the MIT and Apache triad, licensor
-  "Jon Marcum"). *Lean:* keep BSD 3-Clause, and record the difference from the floor as a workspace divergence.
-- **DD-17 · The Go version.** go1.27.5 is installed. Which language version is the target, and how far behind
-  upstream may go4mini fall? Under DD-06 the floor is whatever Go toolchain the user has installed, as TinyGo's
-  is; go4mini states the range it supports.
-- **DD-18 · The wasm encoder.** Under DD-11 the runtime is the VM. Still open: a Go-native encoder and WAT
-  reader, or binaryang (TypeScript) as wasmtk uses. *Lean:* Go-native, with wazero as a behavioural oracle in
-  tests only.
-- **DD-19 · cgo.** Out of scope, or a later FFI from the VM to C libraries? It decides which modules can work.
-- **DD-20 · Size targets.** Numbers that become gates (O-81), e.g. embedded hello under TinyGo's 62 KB, a hosted
-  program file under 10 KB, encoding/json under TinyGo's 849 KB. The owner sets them.
-- **DD-21 · Joining the workspace.** go4mini is in no workspace project list yet. A letter is drafted in
-  `handoffs.md` for the owner to send.
+- None from the first session. New ones are added here as they come up (for example the trust model, O-63).
