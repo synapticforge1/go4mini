@@ -70,6 +70,16 @@ An agent gathers evidence for a 🗓️ item and stops; it never decides one.
 - **DD-21 · 2026-12-17** 🔒 **go4mini joins the workspace** (owner: "yes"). Letter C70 sent to the workspace the
   same day (the workspace's rule lets a project add an item itself; the workspace session commits it).
 
+- **DD-22 · 2026-12-17** 🔒 **go4mini's own compiler-to-runtime contract; TinyGo is never tracked** (owner:
+  "Option (b) because I only want to track upstream go changes not tinygo changes also"). Raised by O-07
+  (reuse-audit.md): TinyGo's runtime and reflect overlays are bound to its compiler (a fixed type-descriptor
+  layout, about 300 bodyless functions). go4mini designs its own type descriptors and runtime entry points
+  (free to shape them for size, O-51) and writes its runtime and reflect new, reading TinyGo for semantics.
+  Rule that follows: the only upstream go4mini follows is Go. Code taken from TinyGo (e.g. its loader) is a
+  one-time port that go4mini then owns, keeps TinyGo's BSD 3-Clause notice on, and never re-syncs. TinyGo stays
+  a build tool for the VM (DD-12) and a size and test comparison (DD-20, O-08); a new TinyGo is installed and
+  re-measured like any tool, not merged.
+
 ## 🗓️ OWNER: questions still open
 
-- None from the first session. New ones are added here as they come up (for example the trust model, O-63).
+- None. New ones are added here as they come up (for example the trust model, O-63).

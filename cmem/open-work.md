@@ -2,8 +2,8 @@
 
 Last verified: 2026-12-17. The full list of what go4mini needs, scoped in the first session. Nothing is started.
 IDs are stable: when an item closes it moves to `archive/` with its ID. The shape is in architecture.md; the
-decisions (DD-01 to DD-21, all decided 2026-12-17) in design-decisions.md. "Gate" means the item ends with a
-check that fails.
+decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused in reuse-audit.md.
+"Gate" means the item ends with a check that fails.
 
 ## Phase 0: measure (before any compiler code)
 
@@ -15,8 +15,9 @@ check that fails.
 - **O-05** Spike for DD-11: a tiny wasm interpreter with one go4mini extension (goroutine switch) run natively,
   against the same program lowered to standard wasm (asyncify-style); measure speed and size on five programs.
   Delete the spike after; keep the numbers.
-- **O-07** Reuse audit (DD-06): what to take as is from Go (`go/*`, `go list`), `x/tools` and TinyGo (its
-  GOROOT overlay loader, runtime, reflect, scheduler), and what must be new; each with its licence.
+- **O-08** VM first (reuse-audit.md): build the go4mini VM against TinyGo's `wasip1` output (standard wasm,
+  `gc=precise`, `scheduler=asyncify`) before go4mini's compiler exists; TinyGo's output is the first test
+  input and size comparison.
 - **O-06** Spike for DD-12: a 500-line VM core built by TinyGo with `-gc=leaking`; measure its size per platform.
 
 ## Phase 1: repository and tooling
@@ -38,6 +39,7 @@ check that fails.
 - **O-23** Whole-program dead-code elimination, including methods reachable only through interfaces or
   reflect (`MethodByName` keeps all exported methods of reachable types, as `gc`'s linker does).
 - **O-24** Escape analysis on the IR, with a `-m`-style report diffable against `go build -gcflags=-m`.
+- **O-25** Package initialisers evaluated at compile time where possible, as TinyGo's `interp` does.
 
 ## Phase 3: memory (DD-10)
 
@@ -60,10 +62,10 @@ check that fails.
 
 ## Phase 5: runtime and standard library
 
-- **O-50** go4mini's `runtime` package: the API Go code calls, and every `go:linkname` target the std library
-  pulls from it.
-- **O-51** `reflect`: full API, `Call`, `MethodByName`, `StructOf`, `FuncOf`, with compact type data (where
-  TinyGo grows to 1.2 to 2.1 MB; baseline-tinygo.md).
+- **O-50** go4mini's `runtime` package, written new (DD-22): the API Go code calls, every `go:linkname` target
+  the std library pulls from it, and the entry points go4mini's back end calls (go4mini's own contract).
+- **O-51** `reflect`, written new over go4mini's own type descriptors, designed for size (DD-22): full API,
+  `Call`, `MethodByName`, `StructOf`, `FuncOf` (TinyGo grows to 1.2 to 2.1 MB here; baseline-tinygo.md).
 - **O-52** Assembly replacement: `purego` paths or VM intrinsics for crypto, math/big, bytealg, hash.
 - **O-53** `syscall`, `os`, `time`, `net`, `os/exec` on each host; `runtime/pprof` and `runtime/trace` real or
   refused at build time (never a silent stub, as TinyGo's pprof is).
