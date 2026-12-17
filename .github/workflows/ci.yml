@@ -1,0 +1,120 @@
+# CI (O-11): is the tree correct?
+#
+# This is the gate of cmem/testing.md, step for step; a step added to one is added to the other.
+#   format, vet, unit  - Go's own tools.
+#   compat             - tests/: each tests/programs/* built by Go (native) and by TinyGo (wasip1), the
+#                        wasm run on the go4mini VM, stdout and exit code compared. GO4MINI_REQUIRE_TINYGO
+#                        turns a missing TinyGo into a failure, never a skip. O-80's corpus gate replaces
+#                        this step's role once the compiler exists.
+#   size               - scripts/size-gate.ts: the VM built by TinyGo as wasip1 against the ceiling in
+#                        tests/size-ceiling.txt. O-81's per-program DD-20 gate comes with the compiler.
+#   memory             - scripts/check-cmem.ts: the workspace's size limits on cmem/.
+#
+# Every step is `run:`; there is no `uses:` (the workspace's pattern, as in wasmrt). Pinned by version
+# AND sha256: Go (go.dev's published sha256; DD-17, the latest installed Go), TinyGo (the sha256 digest
+# GitHub lists for the release asset), Bun (Bun's SHASUMS256.txt; workspace Tooling rule 10: the latest
+# installed Bun). Move each version and its sha256 together. GOTOOLCHAIN=local: never a download by go.
+# Every request has a time limit. No `gh` (workspace Tooling rule 9).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: "1.27.5"
+  GO_SHA256: 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+  TINYGO_VERSION: "0.45.0"
+  TINYGO_SHA256: a8557e525b8b125b02ca52b6ece5ec3bd9bda8e6d9a04321a3b3a9c5c82bc8a8
+  BUN_VERSION: "1.4.5"
+  BUN_SHA256: 94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb
+  GOTOOLCHAIN: local
+  GOFLAGS: -mod=readonly
+
+jobs:
+  gate:
+    name: Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The exact commit this run is for (a pull request's merge commit included), no stored credentials.
+      - name: Checkout
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          head=$(git rev-parse HEAD)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::checked out $head, this run is for $GITHUB_SHA"
+            exit 1
+          fi
+
+      - name: Install Go (pinned by sha256)
+        run: |
+          curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors --connect-timeout 30 --max-time 300 \
+            -o "$RUNNER_TEMP/go.tar.gz" "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"
+          echo "${GO_SHA256}  $RUNNER_TEMP/go.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/go.tar.gz" && rm "$RUNNER_TEMP/go.tar.gz"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/go/bin/go" version | grep -q "go${GO_VERSION} " || { echo "::error::not go${GO_VERSION}"; exit 1; }
+
+      - name: Install TinyGo (pinned by sha256)
+        run: |
+          curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors --connect-timeout 30 --max-time 600 \
+            -o "$RUNNER_TEMP/tinygo.tar.gz" \
+            "https://github.com/tinygo-org/tinygo/releases/download/v${TINYGO_VERSION}/tinygo${TINYGO_VERSION}.linux-amd64.tar.gz"
+          echo "${TINYGO_SHA256}  $RUNNER_TEMP/tinygo.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/tinygo.tar.gz" && rm "$RUNNER_TEMP/tinygo.tar.gz"
+          echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
+
+      - name: Install Bun (pinned by sha256)
+        run: |
+          curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors --connect-timeout 30 --max-time 300 \
+            -o "$RUNNER_TEMP/bun.zip" "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip"
+          echo "${BUN_SHA256}  $RUNNER_TEMP/bun.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/bun.zip" -d "$RUNNER_TEMP" && mkdir -p "$HOME/.bun/bin"
+          mv "$RUNNER_TEMP/bun-linux-x64/bun" "$HOME/.bun/bin/" && rm -rf "$RUNNER_TEMP/bun.zip" "$RUNNER_TEMP/bun-linux-x64"
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+
+      - name: Tool versions
+        run: |
+          go version
+          tinygo version
+          bun --version
+
+      - name: Format
+        run: |
+          bad=$(gofmt -l internal cmd tests)
+          if [ -n "$bad" ]; then
+            echo "::error::not gofmt-formatted:"
+            echo "$bad"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Unit tests
+        run: go test ./internal/... -count=1
+
+      - name: Compat (TinyGo-built programs on the VM)
+        env:
+          GO4MINI_REQUIRE_TINYGO: "1"
+        run: go test ./tests -count=1 -v
+
+      - name: Size (the VM's ceiling)
+        run: bun scripts/size-gate.ts
+
+      - name: Memory limits (cmem/)
+        run: bun scripts/check-cmem.ts

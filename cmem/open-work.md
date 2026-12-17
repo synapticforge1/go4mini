@@ -22,7 +22,8 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 
 ## Phase 1: repository and tooling
 
-- **O-11** CI (`.github/workflows/ci.yml`): build, vet, test, the size gate, the compat gate; Bun for scripts.
+- **O-11** CI (`.github/workflows/ci.yml`): written 2026-12-17 (testing.md); closes when its first run on
+  GitHub is green, read with the owner (no `gh`).
 - **O-12** Release workflow: tag → GitHub Release from CI (Tooling rule 9); SemVer with the surface snapshot.
 - **O-13** The CLI: `go4mini build | run | vm | wasm build | wasm run | inspect | test | version`.
 
