@@ -1,27 +1,33 @@
-# testing.md: the gate (local and CI)
+# testing.md: the gate
 
-Last verified: 2026-12-17. Run from the repo root, on the committed tree, after the last edit; read every exit code.
-CI (`.github/workflows/ci.yml`, O-11) runs the same steps on ubuntu-latest; a step added to one is added to the
-other.
+Last verified: 2026-12-17. The gate runs locally and is not repeated on GitHub: CI only publishes (workspace
+review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI on 2026-12-17). One command runs it:
 
-| Step | Command | Passes when |
+`bun scripts/gate.ts` (on the committed tree, after the last edit; it stops at the first failure)
+
+| Step | What it runs | Passes when |
 | --- | --- | --- |
 | format | `gofmt -l internal cmd tests` | prints nothing (never run gofmt on `upstream/` or `cmem/`) |
 | vet | `go vet ./...` | exit 0 (`upstream/tinygo` is its own module, outside `./...`) |
-| unit | `go test ./internal/... -count=1` | exit 0 |
-| compat | `go test ./tests -count=1` | exit 0; 8 subtests PASS (needs TinyGo on PATH, else SKIP) |
-| size | `bun scripts/size-gate.ts` | exit 0: the VM as wasip1 is within `tests/size-ceiling.txt` |
+| unit | `go test ./internal/... ./cmd/... -count=1` | exit 0; includes the surface test (release.md) |
+| compat | `go test ./tests -count=1`, `GO4MINI_REQUIRE_TINYGO=1` | exit 0; 8 subtests PASS; no TinyGo is a failure |
+| size | `bun scripts/size-gate.ts` | the VM as wasip1 is within this platform's line of `tests/size-ceiling.txt` |
+| scripts | `bun test scripts/` | exit 0 (16 tests of `ci-release.ts` against a mock GitHub, proxy and sumdb) |
 | memory | `bun scripts/check-cmem.ts` | exit 0 |
+| privacy | `git grep` over tracked and untracked files | no machine path, no address but allowed ones (below) |
 
 - The compat test builds each `tests/programs/*` natively with Go and as wasip1 with TinyGo, runs the wasm on
-  the VM in-process, and compares stdout and exit code. A local SKIP is not a pass: record it. CI sets
-  `GO4MINI_REQUIRE_TINYGO=1`, which turns the skip into a failure.
+  the VM in-process, and compares stdout and exit code. Run alone without TinyGo it skips; the gate fails instead.
 - Test programs print only deterministic output: no addresses, no map order, no times, no out-of-range
-  float-to-int conversions (implementation-defined; TinyGo saturates, gc on amd64 does not).
-- The size ceiling only moves on purpose: `bun scripts/size-gate.ts --update`, committed with the reason. When the
-  gate reports the VM under the ceiling, lower it. The wasm build is byte-identical between runs (measured
-  2026-12-17: 257,344 bytes, built twice, `cmp` equal). This gate stands in for O-81 until the compiler exists.
-- CI pins Go, TinyGo and Bun by version and sha256 (no `uses:`). When the owner installs a newer one, move the
-  version and its sha256 together (DD-17; workspace Tooling rule 10), then run this gate on it.
+  float-to-int conversions (implementation-defined; TinyGo saturates, gc on amd64 does not). Test data uses the
+  reserved example domains (`example.com`, `.invalid`), the only addresses the privacy step allows besides the
+  commit trailer's no-reply address.
+- Privacy: personal tokens are extra patterns in `cmem/local/privacy-patterns.txt` (gitignored, one extended regex
+  a line); without the file the step says it ran the generic patterns only.
+- The size ceiling is one line per platform ID. A wasm build is byte-identical between runs on one host, but
+  TinyGo's builds differ by host: linux-x64 is 16 bytes bigger than win-x64 in the Code section (2026-12-17).
+  It only moves on purpose: `bun scripts/size-gate.ts --update` on that platform, committed with the reason. When
+  the gate says the VM is under its ceiling, lower it. It stands in for O-81 until the compiler exists.
 - Every new test is inverted once (break the code on purpose, watch it fail for the right reason).
-- Build outputs go to `out/` (gitignored). Baseline counts: unit 4 tests, compat 8 subtests (2026-12-17).
+- Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM tests and 2 CLI tests; compat 8
+  subtests; scripts 16 tests.

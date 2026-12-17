@@ -44,7 +44,7 @@ They are linked, not copied: `working-rules.md`, `tooling-rules.md` (rules 1 to 
 
 ## The gate
 
-- The local gate is CI's gate, read from `.github/workflows/*.yml`, run on the committed tree after the last
+- The gate is `bun scripts/gate.ts` (testing.md); CI never tests. Run it on the committed tree after the last
   edit, every step's exit code read. Diff the output counts against the recorded baseline, not just the exit.
 - Invert every new test or gate: break the thing on purpose and watch it fail for the right reason.
 - A gate that compiles is not a gate that runs: compat claims need the program run and its output compared

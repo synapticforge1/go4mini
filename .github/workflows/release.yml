@@ -1,0 +1,198 @@
+# release (O-12): CI only publishes. The tests run locally (scripts/gate.ts, run by scripts/release.ts) and are
+# not repeated here (workspace review-process.md § 10; owner, 2026-11-17).
+#
+# Every push of main runs `checks`. When that commit is a release (CHANGELOG.md's top `## [vX.Y.Z]` heading,
+# stamped by scripts/bump.ts, has no tag on GitHub yet), the same run goes on in the owner's order
+# (workspace release-process.md § 5, 2026-11-10):
+#
+#   checks (U5)          tag (U6)               release (U7)              publish (U8, U10)
+#   is this a release?   CI's annotated tag     the GitHub Release page   the Go proxy serves the tag from this
+#                        vX.Y.Z on the commit   FROM the tag              commit, sum.golang.org has it; then
+#                                                                         `go install …@vX.Y.Z` as a user prints vX.Y.Z
+#
+# A tag made with the job's GITHUB_TOKEN starts no new run, so the four jobs are `needs:` of one run. Nobody
+# pushes a tag by hand: scripts/release.ts pushes main only. A failed job is fixed with "Re-run failed jobs":
+# `state` reads "rerun" when the tag already peels to this commit, and each job skips what is done (U12). Never
+# a new tag for the same code, never a moved tag.
+#
+# No job checks the repository out: each fetches scripts/ci-release.ts (and `checks` CHANGELOG.md) at
+# github.sha. No `uses:` at all. Pinned by version AND sha256 (U9): Bun (its SHASUMS256.txt; the latest
+# installed Bun, workspace Tooling rule 10) and Go (go.dev's published sha256; DD-17). Move a version and its
+# sha256 together. Every download and request has a time limit. No `gh` (Tooling rule 9).
+
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: "1.4.5"
+  BUN_SHA256: 94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb
+  GO_VERSION: "1.27.5"
+  GO_SHA256: 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.state.outputs.release }}
+      tag: ${{ steps.state.outputs.tag }}
+    steps:
+      - name: Install Bun (pinned by sha256)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 300 -o "$RUNNER_TEMP/bun.zip" \
+            "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip"
+          echo "${BUN_SHA256}  $RUNNER_TEMP/bun.zip" | sha256sum -c -
+          unzip -q -d "$RUNNER_TEMP" "$RUNNER_TEMP/bun.zip" && mkdir -p "$HOME/.bun/bin"
+          mv "$RUNNER_TEMP/bun-linux-x64/bun" "$HOME/.bun/bin/" && rm -rf "$RUNNER_TEMP/bun.zip" "$RUNNER_TEMP/bun-linux-x64"
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch CHANGELOG.md and the CI release script at the commit (no checkout)
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          for f in CHANGELOG.md scripts/ci-release.ts; do
+            curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 --max-time 60 -o "$(basename "$f")" \
+              "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/$f"
+          done
+
+      # new: the top CHANGELOG version has no tag; rerun: it is tagged on THIS commit; none: an ordinary push.
+      - name: Is this a release?
+        id: state
+        working-directory: ${{ runner.temp }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # read-only here; it only lifts the unauthenticated rate limit
+          RELEASE_SHA: ${{ github.sha }}
+        run: bun ci-release.ts state
+
+  tag:
+    needs: checks
+    if: needs.checks.outputs.release != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the tag only
+    steps:
+      - name: Install Bun (pinned by sha256)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 300 -o "$RUNNER_TEMP/bun.zip" \
+            "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip"
+          echo "${BUN_SHA256}  $RUNNER_TEMP/bun.zip" | sha256sum -c -
+          unzip -q -d "$RUNNER_TEMP" "$RUNNER_TEMP/bun.zip" && mkdir -p "$HOME/.bun/bin"
+          mv "$RUNNER_TEMP/bun-linux-x64/bun" "$HOME/.bun/bin/" && rm -rf "$RUNNER_TEMP/bun.zip" "$RUNNER_TEMP/bun-linux-x64"
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch the CI release script at the commit (no checkout)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 --max-time 60 -o "$RUNNER_TEMP/ci-release.ts" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/ci-release.ts"
+
+      - name: Create the tag (REST API)
+        working-directory: ${{ runner.temp }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.checks.outputs.tag }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: bun ci-release.ts tag
+
+  release:
+    needs: [checks, tag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the Release page only
+    steps:
+      - name: Install Bun (pinned by sha256)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 300 -o "$RUNNER_TEMP/bun.zip" \
+            "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip"
+          echo "${BUN_SHA256}  $RUNNER_TEMP/bun.zip" | sha256sum -c -
+          unzip -q -d "$RUNNER_TEMP" "$RUNNER_TEMP/bun.zip" && mkdir -p "$HOME/.bun/bin"
+          mv "$RUNNER_TEMP/bun-linux-x64/bun" "$HOME/.bun/bin/" && rm -rf "$RUNNER_TEMP/bun.zip" "$RUNNER_TEMP/bun-linux-x64"
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch the CI release script at the commit (no checkout)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 --max-time 60 -o "$RUNNER_TEMP/ci-release.ts" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/ci-release.ts"
+
+      - name: Create the Release page from the tag (REST API)
+        working-directory: ${{ runner.temp }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.checks.outputs.tag }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: bun ci-release.ts page
+
+  publish:
+    needs: [checks, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Install Bun (pinned by sha256)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 300 -o "$RUNNER_TEMP/bun.zip" \
+            "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip"
+          echo "${BUN_SHA256}  $RUNNER_TEMP/bun.zip" | sha256sum -c -
+          unzip -q -d "$RUNNER_TEMP" "$RUNNER_TEMP/bun.zip" && mkdir -p "$HOME/.bun/bin"
+          mv "$RUNNER_TEMP/bun-linux-x64/bun" "$HOME/.bun/bin/" && rm -rf "$RUNNER_TEMP/bun.zip" "$RUNNER_TEMP/bun-linux-x64"
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch the CI release script at the commit (no checkout)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 --max-time 60 -o "$RUNNER_TEMP/ci-release.ts" \
+            "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/ci-release.ts"
+
+      # U8: the first request makes the proxy fetch the tag (the publish); FATAL unless .info's Origin is this
+      # commit and tag, .mod is served and sum.golang.org has the h1: line.
+      - name: Publish through the Go proxy and read it back
+        working-directory: ${{ runner.temp }}
+        env:
+          RELEASE_TAG: ${{ needs.checks.outputs.tag }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: bun ci-release.ts proxy
+
+      - name: Install Go (pinned by sha256)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 300 -o "$RUNNER_TEMP/go.tgz" \
+            "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"
+          echo "${GO_SHA256}  $RUNNER_TEMP/go.tgz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/go.tgz" && rm "$RUNNER_TEMP/go.tgz"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+
+      # U10 in CI: what a user does. `go install` through the proxy, checked against sum.golang.org; the
+      # installed go4mini must report the released version.
+      - name: Install as a user and run it
+        working-directory: ${{ runner.temp }}
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
+          GOFLAGS: -mod=mod
+          TAG: ${{ needs.checks.outputs.tag }}
+        run: |
+          set -euo pipefail
+          GOBIN="$RUNNER_TEMP/gobin" go install "github.com/synapticforge1/go4mini/cmd/go4mini@${TAG}"
+          got="$("$RUNNER_TEMP/gobin/go4mini" version)"
+          echo "$got"
+          [ "$got" = "go4mini ${TAG}" ] || { echo "::error::the installed go4mini says '$got', not 'go4mini ${TAG}'"; exit 1; }

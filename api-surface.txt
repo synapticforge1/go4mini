@@ -1,0 +1,6 @@
+module: github.com/synapticforge1/go4mini
+command: go4mini wasm run <file.wasm> [args...]
+command: go4mini version
+exit: 0 success; wasm run: the program's own exit code
+exit: 1 load error or trap
+exit: 2 usage error

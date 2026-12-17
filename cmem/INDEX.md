@@ -9,6 +9,7 @@ Read STATE.md first. Open another file only when the task matches its line.
 - [layout.md](layout.md): before adding a directory or package; where things live and why
 - [vm.md](vm.md): before touching `internal/`; the VM as built, its measurements and gaps
 - [testing.md](testing.md): before running or adding tests; the gate commands and baselines
+- [release.md](release.md): before a release or a surface change; how bump, release and CI run; Release History
 - [reuse-audit.md](reuse-audit.md): before writing a component; what is taken, ported, read or new
 - [baseline-tinygo.md](baseline-tinygo.md): before quoting a size or a TinyGo gap; the numbers to beat
 - [platforms.md](platforms.md): when a task names a host platform

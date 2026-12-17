@@ -14,5 +14,9 @@
   rewritten for users; the planned `vm/` and `rt/` became `internal/vm/` and a future `goroot/` (layout.md).
 - **O-41** (closed 2026-12-17) The adoption checklist and component ledger: `third_party/LICENSES.md` (no
   component adopted yet). Each future adoption follows it (working-rules.md § Third-party code).
+- **O-11** (closed 2026-12-17) CI with tests: built and run once on GitHub (run 50168754905: compat green on
+  linux-x64, the size gate red because TinyGo's Linux build is 16 bytes bigger), then removed by the owner's
+  word in O-12: the workspace rule is that tests run locally and CI only publishes. Its gate became
+  `scripts/gate.ts`; its size ceiling became one line per platform.
 - **O-90** (closed 2026-12-17) Letter C70 verified and closed by go4mini: `projects.md:119`,
   `layout-and-packaging.md:49` in the workspace; file moved to the workspace's `archive/letters/C70.md`.

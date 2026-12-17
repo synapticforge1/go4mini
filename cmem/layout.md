@@ -15,10 +15,11 @@ Last verified: 2026-12-17. The workspace skeleton (`../workspace/cmem/layout-and
 | `internal/<next>/` | yes | the compiler when it starts: `loader`, `ir`, `escape`, `wasmgen` (O-20 to O-24, O-70) |
 | `goroot/` | yes, later | go4mini's replacement std packages (`runtime`, `reflect`, ...), shaped like GOROOT `src/` |
 | `tests/` | yes | end-to-end tests; `tests/programs/<name>/main.go` are test inputs |
-| `scripts/` | yes | committed scripts, TypeScript run by Bun (Tooling rule 1): `check-cmem.ts` |
+| `scripts/` | yes | TypeScript run by Bun (Tooling rule 1): `gate.ts`, `size-gate.ts`, `bump.ts`, `release.ts`, `ci-release.ts`, `check-cmem.ts` |
 | `third_party/LICENSES.md` | yes | the adoption checklist and the component ledger |
 | `benches/` | yes, later | benchmarks (O-83) |
-| `.github/workflows/` | yes, later | CI (O-11), release (O-12) |
+| `.github/workflows/` | yes | `release.yml` only: CI publishes and never tests (testing.md, release.md) |
+| `CHANGELOG.md`, `api-surface.txt` | yes | release notes (arm a release); the CLI surface (release.md) |
 | `cmem/` | yes | project memory; `cmem/local/` and `cmem/review-issues.md` are not |
 | `upstream/` | no | reference clones (TinyGo v0.45.0) |
 | `out/` | no | build outputs and test logs |
