@@ -1,11 +1,11 @@
 # STATE: go4mini
 
-Updated: 2026-12-17, O-10 and O-41 done (layout, README, third-party ledger)
+Updated: 2026-12-17, O-11 CI pushed (first GitHub run to be read with the owner)
 
 ## Version
 - Released: nothing
-- `main` pushed to GitHub with O-10 (2026-12-17)
-- Working branch: `main` (O-10 merged)
+- `main` pushed to GitHub with O-11 (2026-12-17)
+- Working branch: `main` (O-11 merged)
 
 ## Now
 - The VM exists (vm.md): wasm decoder, compiler to a flat form, explicit-stack interpreter, WASI preview 1
@@ -21,7 +21,7 @@ Updated: 2026-12-17, O-10 and O-41 done (layout, README, third-party ledger)
 - Platforms passed: none
 
 ## Next
-1. O-11 to O-13: CI (testing.md is the gate until then), the release, the CLI surface.
+1. O-11: read the first CI run on GitHub with the owner. Then O-12 (release), O-13 (the CLI surface).
 2. O-73 / O-74: a real validator and the spec testsuite, before any untrusted module is loaded.
 3. O-05: the extension spike (goroutine switch native vs asyncify-lowered), measured.
 4. O-02 / O-03: the gap corpus.

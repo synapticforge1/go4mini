@@ -5,7 +5,8 @@
 //
 // TestTinyGoOnVM (item O-08) builds every program in tests/programs twice: natively with the installed Go, and
 // as wasip1 with the installed TinyGo. It runs the wasm on the go4mini VM and requires the same stdout and exit
-// code as the native build. It skips when TinyGo is not installed.
+// code as the native build. It skips when TinyGo is not installed, and fails instead when the environment sets
+// GO4MINI_REQUIRE_TINYGO (CI does: a skip there would pass the compat gate without running it).
 package tests
 
 import (
@@ -23,6 +24,9 @@ import (
 
 func TestTinyGoOnVM(t *testing.T) {
 	if _, err := exec.LookPath("tinygo"); err != nil {
+		if os.Getenv("GO4MINI_REQUIRE_TINYGO") != "" {
+			t.Fatal("tinygo is not installed, and GO4MINI_REQUIRE_TINYGO is set")
+		}
 		t.Skip("tinygo is not installed")
 	}
 	dirs, err := filepath.Glob(filepath.Join("programs", "*"))
