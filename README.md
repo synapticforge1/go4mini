@@ -16,7 +16,7 @@ Early development; nothing is released.
 | Part | State |
 | --- | --- |
 | WebAssembly VM (decoder, compiler to an internal form, interpreter) | working: runs TinyGo-built `wasip1` programs |
-| WASI preview 1 host | arguments, environment, clocks, standard streams, random, sleep, exit; no file system yet |
+| WASI preview 1 host | arguments, environment, clocks, standard streams, random, sleep, exit, files under `--dir` |
 | Module validator and spec conformance | not yet: do not run untrusted modules |
 | go4mini's own Go compiler | not started |
 | Embedded and hosted modes, channels between a program and the VM | not started |
@@ -50,8 +50,10 @@ go4mini help [command]
 fails to load or traps, and 2 when the command line is wrong.
 
 The program gets no environment variables and no file system unless you say so. `--env NAME=VALUE` passes a
-variable (repeat it for more). `--max-memory-pages N` and `--max-call-depth N` limit the memory and the call
-depth. Options go before the file; everything after the file goes to the program.
+variable (repeat it for more). `--dir HOST[::GUEST]` lets the program use the directory HOST, under the name
+GUEST (HOST by default), and nothing outside it; TinyGo programs work in the first one given. Preopen only
+directories no one else writes to while the program runs. `--max-memory-pages N` and `--max-call-depth N` limit
+the memory and the call depth. Options go before the file; everything after the file goes to the program.
 
 `go4mini inspect` lists a module's sections and their sizes, its imports, exports and memory. The listing is
 meant for reading, and its layout may change.

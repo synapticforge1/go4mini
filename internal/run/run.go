@@ -19,10 +19,15 @@ func Wasm(b []byte, cfg wasi.Config, lim vm.Limits) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	in, err := vm.Instantiate(m, wasi.New(cfg), lim)
+	h, err := wasi.New(cfg)
+	if err != nil {
+		return 1, err
+	}
+	in, err := vm.Instantiate(m, h, lim)
 	if err == nil {
 		_, err = in.Call("_start")
 	}
+	h.Close() // not deferred: a defer costs TinyGo its panic machinery here (O-44, cmem/vm.md)
 	var exit *wasi.ExitError
 	if errors.As(err, &exit) {
 		return int(exit.Code), nil

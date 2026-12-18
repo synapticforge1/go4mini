@@ -26,6 +26,7 @@ var commands = []struct{ syntax, summary, help string }{
 // options lists every option of every command; each must appear in its command's help (TestHelpListsOptions).
 var options = []struct{ command, syntax, help string }{
 	{"wasm run", "--env NAME=VALUE", "give the program an environment variable; repeatable"},
+	{"wasm run", "--dir HOST[::GUEST]", "let the program use the directory HOST, under the name GUEST (default: HOST);"},
 	{"wasm run", "--max-memory-pages N", "allow at most N 64 KiB pages of memory (1 to 65536; default 65536)"},
 	{"wasm run", "--max-call-depth N", "allow at most N nested calls (default 100000)"},
 	{"wasm run", "--", "end the options"},
