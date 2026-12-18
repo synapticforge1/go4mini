@@ -10,7 +10,7 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
 | format | `gofmt -l internal cmd tests` | prints nothing (never run gofmt on `upstream/` or `cmem/`) |
 | vet | `go vet ./...` | exit 0 (`upstream/tinygo` is its own module, outside `./...`) |
 | unit | `go test ./internal/... ./cmd/... -count=1` | exit 0; includes the surface test (release.md) |
-| compat | `go test ./tests -count=1`, `GO4MINI_REQUIRE_TINYGO=1` | exit 0; 8 subtests PASS; no TinyGo is a failure |
+| compat | `go test ./tests -count=1`, `GO4MINI_REQUIRE_TINYGO=1` | exit 0; 8 + 1 subtests PASS; no TinyGo is a failure |
 | size | `bun scripts/size-gate.ts` | the VM alone and the whole command, as wasip1, within `tests/size-ceiling.txt` |
 | scripts | `bun test scripts/` | exit 0 (16 tests of `ci-release.ts` against a mock GitHub, proxy and sumdb) |
 | memory | `bun scripts/check-cmem.ts` | exit 0 |
@@ -18,6 +18,10 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
 
 - The compat test builds each `tests/programs/*` natively with Go and as wasip1 with TinyGo, runs the wasm on
   the VM in-process, and compares stdout and exit code. Run alone without TinyGo it skips; the gate fails instead.
+- The files test (O-44) builds each `tests/fsprograms/*` the same way and gives it a directory as its first
+  argument: a fresh one natively, a second one preopened as `/data` on the VM. Stdout, exit code and the tree
+  left behind must match. Escapes cannot be compared with a native run (it would escape): `internal/wasi`
+  tests them on the host functions directly, symlinks included (they skip where the OS refuses symlinks).
 - Test programs print only deterministic output: no addresses, no map order, no times, no out-of-range
   float-to-int conversions (implementation-defined; TinyGo saturates, gc on amd64 does not). Test data uses the
   reserved example domains (`example.com`, `.invalid`), the only addresses the privacy step allows besides the
@@ -32,5 +36,5 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
   in for O-81 until the compiler exists.
 - Never put a `.go` file under `out/`: it is gitignored but inside the module, and `go vet ./...` compiles it.
 - Every new test is inverted once (break the code on purpose, watch it fail for the right reason).
-- Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM tests and 12 CLI tests; compat 8
-  subtests; scripts 16 tests.
+- Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM, 8 WASI and 13 CLI tests; compat 8
+  subtests and 1 files subtest; scripts 16 tests.

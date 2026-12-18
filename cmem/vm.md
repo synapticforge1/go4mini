@@ -9,10 +9,13 @@ it does not do yet. The design it grows into is architecture.md; the gaps below 
   LEB128 ranges, element formats 0 to 7, data formats 0 to 2. Rejects shared memory and memory64.
 - `internal/vm`: `compile.go` turns each function body into a flat instruction list; `exec.go` interprets it;
   `instance.go` instantiates (imports, globals, memory, tables, segments, start) and exposes `Call`.
-- `internal/wasi`: WASI preview 1 host: args, environ, clocks, fd_write/fd_read on stdio, fd_fdstat_get,
-  random_get, poll_oneoff (clock sleeps), proc_exit. Other preview 1 calls return ENOSYS; no file system.
+- `internal/wasi`: WASI preview 1 host: args, environ, clocks, stdio, random_get, poll_oneoff (clock sleeps),
+  proc_exit, and files (`fs.go`, O-44): preopens from `Config.Dirs` at fd 3 on, path_open, read / write /
+  pread / pwrite / seek / tell, filestat, readdir, mkdir, rmdir, unlink, rename, readlink. Every guest path
+  goes through `resolve`: absolute paths, `..` above the preopen and symlinks that leave it give ENOTCAPABLE.
+  Other preview 1 calls return ENOSYS.
 - `internal/run`: decode + instantiate + `_start`, returning the exit code (shared by CLI and tests).
-- `cmd/go4mini`: `go4mini wasm run <file.wasm> [args...]`, `go4mini version`.
+- `cmd/go4mini`: `wasm run [--env, --dir, --max-memory-pages, --max-call-depth]`, `inspect`, `version`, `help`.
 
 ## How it executes
 
@@ -34,12 +37,17 @@ it does not do yet. The design it grows into is architecture.md; the gaps below 
   control) built by TinyGo for wasip1, run on the VM: stdout and exit code equal to native Go for all 8.
 - The same 8 on the VM built by TinyGo (`tinygo build -opt=z -no-debug`): all equal to native.
 - `fmtfloat.wasm`: VM stdout byte-identical to wazero v1.9.0's interpreter (a one-time oracle run).
-- VM binary: 1,957,888 bytes built by Go (`-trimpath -ldflags="-s -w"`); **292,352 bytes built by TinyGo**.
+- The command (`cmd/go4mini`) as a win-x64 binary: 2,279,936 bytes built by Go (`-trimpath -ldflags="-s -w"`);
+  **355,328 bytes built by TinyGo** (`-opt=z -no-debug`); the VM alone (`vmrun`) 338,432 (O-44; 292,352 at O-08).
   `-gc=leaking` does not link on windows/amd64 in TinyGo 0.45 (`undefined symbol: tinygo_scanstack`).
-- As wasip1 (TinyGo, `-opt=z -no-debug`): the VM alone (`internal/probe/vmrun`) 257,012 bytes on win-x64,
-  257,028 on linux-x64; the whole command 282,653 / 282,669 (the Code section differs by host; each host's
+- As wasip1 (TinyGo, `-opt=z -no-debug`): the VM alone (`internal/probe/vmrun`) 317,285 bytes on win-x64,
+  317,301 on linux-x64; the whole command 344,286 / 344,302 (the Code section differs by host; each host's
   build is byte-identical between runs): the size gate's ceilings (testing.md). The VM runs its own wasm build:
-  `go4mini wasm run go4mini-cli.wasm version` prints the version, exit 0.
+  `go4mini wasm run --dir D::/w go4mini-cli.wasm inspect /w/x.wasm` lists x.wasm; `/w/../..` gives errno 76.
+- WASI files cost the VM 60 KB (O-44, 257,012 to 317,285): about 25 KB of host functions, 24 KB of TinyGo's
+  `os` file calls, 4 KB of runtime. Avoided: `defer` in `run.Wasm` (11 KB: TinyGo's panic catch machinery
+  and lost inlining), `os.ReadDir` (6 KB of `sort`), `(*os.File).ReadAt` / `WriteAt` (6 KB; pread seeks and
+  seeks back instead), `path/filepath` Join / Abs (3 KB), `strings.Join` in one helper (2 KB).
 - The command's tools cost 25 KB over the VM (O-13): `main` 12 KB (inspect, option parsing, 2 KB of help text),
   strconv and friends about 3 KB. Found with `tinygo build -size full` (needs debug info: drop `-no-debug`).
 - Size findings (DD-20): `runtime/debug.ReadBuildInfo` costs 29 KB under TinyGo (so only gc builds read it);
@@ -55,5 +63,8 @@ it does not do yet. The design it grows into is architecture.md; the gaps below 
 
 - No full validator: the compiler checks stack heights and indices, not types (O-73, O-74). Do not load
   untrusted modules until the validator and the spec testsuite pass.
-- No file system, sockets or preopens in WASI (O-44); no extensions yet (O-40); no wazero cross-run in CI (O-75).
+- WASI files check a path, then use it in a second host call: a host process that swaps a directory for a
+  symlink in between can lead the program out of its preopen (O-47). Preopen only directories no one else
+  writes to. Every fd gets all rights (O-47). No sockets (O-44); no extensions yet (O-40); no wazero
+  cross-run in CI (O-75).
 - The trap exit code is 1 for now; the CLI surface is not fixed (O-13).
