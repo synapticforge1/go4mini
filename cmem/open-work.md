@@ -23,7 +23,7 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 ## Phase 1: repository and tooling
 
 - **O-12** Release (release.md): built 2026-12-17 and rehearsed locally; closes when the first release's run on
-  GitHub is green (checks, tag, page, proxy, install as a user). Before it: O-92 (the review set's slots).
+  GitHub is green (checks, tag, page, proxy, install as a user). Before it: the review set (review-process.md).
 
 ## Phase 2: front end and IR
 
@@ -115,4 +115,3 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 
 - **O-91** Letter H49 (attribution in tests and committed binaries) applies to every project: follow it from
   the first test fixture.
-- **O-92** Fill `review-process.md`'s slots before the first release.

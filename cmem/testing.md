@@ -2,7 +2,8 @@
 
 Last verified: 2026-12-17. The gate runs locally and is not repeated on GitHub: CI only publishes (workspace
 review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI on 2026-12-17). One command runs it:
-
+`bun scripts/gate.ts` (on the committed tree, after the last edit; it stops at the first failure). `--only <word>` runs
+one step, by the first word of its name (`--list` names them): for checking one fix, never instead of the gate.
 `bun scripts/gate.ts` (on the committed tree, after the last edit; it stops at the first failure)
 
 | Step | What it runs | Passes when |
@@ -13,9 +14,9 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
 | wasi-testsuite | `bun scripts/wasi-testsuite.ts` | the pinned files are in `out/wasi-testsuite`, each sha256 equal to `tests/wasi-testsuite.lock` |
 | compat | `go test ./tests -count=1`, `GO4MINI_REQUIRE_TINYGO=1`, `GO4MINI_REQUIRE_WASI_TESTSUITE=1` | exit 0; 8 + 1 + 72 subtests; no TinyGo or suite is a failure |
 | size | `bun scripts/size-gate.ts` | the VM alone and the whole command, as wasip1, within `tests/size-ceiling.txt` |
-| scripts | `bun test scripts/` | exit 0 (16 tests of `ci-release.ts` against a mock GitHub, proxy and sumdb) |
+| scripts | `bun test scripts/` | exit 0 (16 tests of `ci-release.ts` against a mock GitHub, proxy and sumdb; 7 of the review check) |
 | memory | `bun scripts/check-cmem.ts` | exit 0 |
-| privacy | `git grep` over tracked and untracked files | no machine path, no address but allowed ones (below) |
+| privacy | `git grep` over tracked and untracked files, and every commit message | no machine path, no address but allowed ones (below); `cmem/review-issues.md` and `cmem/local/` untracked |
 
 - The compat test builds each `tests/programs/*` natively with Go and as wasip1 with TinyGo, runs the wasm on
   the VM in-process, and compares stdout and exit code. Run alone without TinyGo it skips; the gate fails instead.
@@ -43,4 +44,4 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
 - Never put a `.go` file under `out/`: it is gitignored but inside the module, and `go vet ./...` compiles it.
 - Every new test is inverted once (break the code on purpose, watch it fail for the right reason).
 - Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM, 14 WASI and 13 CLI tests; compat 8
-  subtests, 1 files subtest and 72 wasi-testsuite subtests (TestWASITestsuite); scripts 16 tests.
+  subtests, 1 files subtest and 72 wasi-testsuite subtests (TestWASITestsuite); scripts 23 tests.

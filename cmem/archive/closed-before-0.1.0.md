@@ -32,3 +32,9 @@
   fd_filestat_set_times, fd_renumber, fd_sync, fd_datasync, sock_shutdown; poll_oneoff fd events. Gate:
   wasi-testsuite, 72 of 72 on linux-x64, 71 on win-x64 (a symlink's own times: ENOTSUP). Cost 27 KB of the
   wasip1 VM. Left: the TinyGo build's `openat` walk, as O-48 (deferred, vm.md known gaps).
+- **O-92** (closed 2026-12-17) The review set's slots: review-process.md filled from the workspace standard's § 12
+  (owner's words, private data, reference results, matrix, licences, user facts, gates, items that do not
+  apply, records). `release.ts` now refuses without `Review complete: <commit>` on the base (`reviewVerdict`,
+  7 tests); the privacy step scans commit messages and fails on a tracked `review-issues.md` or `cmem/local/`;
+  `gate.ts --only`. platforms.md: Tested on, statuses from what ran, the linux-x64 distro table; tier 3
+  (owner confirmed, 2026-12-17).
