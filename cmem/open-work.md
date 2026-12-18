@@ -36,6 +36,13 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
   reflect (`MethodByName` keeps all exported methods of reachable types, as `gc`'s linker does).
 - **O-24** Escape analysis on the IR, with a `-m`-style report diffable against `go build -gcflags=-m`.
 - **O-25** Package initialisers evaluated at compile time where possible, as TinyGo's `interp` does.
+- **O-26** Go when it is not installed (asked by the owner 2026-12-17; decide before O-20). Compiling needs an
+  installed Go (DD-06: GOROOT's library, the `go` command's modules). Proposed: go4mini finds the Go that DD-17
+  targets; when there is none, it fetches exactly that version as the `go` command does (`golang.org/toolchain`
+  from the Go proxy, checked against the checksum database) into its own folder, no admin rights. A network
+  fetch must be disclosed and opt-in (review standard, privacy): it asks first, or needs a flag. Go is fetched
+  from Google, not redistributed, so no notice. Matters once go4mini ships binaries (O-12: proxy only today).
+  The alternative measured 2026-12-17, bundling the library: 30.2 MB of `.go` source, 6.7 MB gzipped (go1.27.5).
 
 ## Phase 3: memory (DD-10)
 
