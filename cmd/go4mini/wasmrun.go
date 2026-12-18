@@ -17,6 +17,7 @@ import (
 // runOptions is a parsed `wasm run` command line.
 type runOptions struct {
 	env    []string // "NAME=VALUE", in the order given
+	dirs   []wasi.Dir
 	limits vm.Limits
 	file   string
 	args   []string // the program's arguments after the file
@@ -43,7 +44,7 @@ func parseRunArgs(args []string) (runOptions, string) {
 		}
 		name, value, hasValue := strings.Cut(a, "=")
 		switch name {
-		case "--env", "--max-memory-pages", "--max-call-depth":
+		case "--env", "--dir", "--max-memory-pages", "--max-call-depth":
 		default:
 			return o, `unknown option "` + name + `"`
 		}
@@ -61,6 +62,15 @@ func parseRunArgs(args []string) (runOptions, string) {
 				return o, `--env takes NAME=VALUE, got "` + value + `"`
 			}
 			o.env = append(o.env, value)
+		case "--dir":
+			host, guest, mapped := strings.Cut(value, "::")
+			if !mapped {
+				guest = host
+			}
+			if host == "" || guest == "" || strings.ContainsRune(value, 0) {
+				return o, `--dir takes HOST or HOST::GUEST, got "` + value + `"`
+			}
+			o.dirs = append(o.dirs, wasi.Dir{Host: host, Guest: guest})
 		case "--max-memory-pages":
 			n, err := strconv.ParseUint(value, 10, 64)
 			if err != nil || n < 1 || n > 65536 {
@@ -95,7 +105,7 @@ func wasmRun(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err.Error())
 	}
-	cfg := wasi.Config{Args: append([]string{o.file}, o.args...), Env: o.env, Stdin: stdin, Stdout: stdout, Stderr: stderr}
+	cfg := wasi.Config{Args: append([]string{o.file}, o.args...), Env: o.env, Dirs: o.dirs, Stdin: stdin, Stdout: stdout, Stderr: stderr}
 	code, err := run.Wasm(b, cfg, o.limits)
 	if err != nil {
 		fail(stderr, err.Error())

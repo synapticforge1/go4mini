@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/synapticforge1/go4mini/internal/vm"
+	"github.com/synapticforge1/go4mini/internal/wasi"
 )
 
 // The modules below are assembled by hand, so these tests need no TinyGo.
@@ -91,6 +92,9 @@ func TestUsageErrors(t *testing.T) {
 		{"wasm", "run", "--env"},
 		{"wasm", "run", "--env", "NOEQUALS", "m.wasm"},
 		{"wasm", "run", "--env", "=v", "m.wasm"},
+		{"wasm", "run", "--dir", "", "m.wasm"},
+		{"wasm", "run", "--dir", "::/g", "m.wasm"},
+		{"wasm", "run", "--dir=h::", "m.wasm"},
 		{"wasm", "run", "--max-memory-pages", "0", "m.wasm"},
 		{"wasm", "run", "--max-memory-pages=65537", "m.wasm"},
 		{"wasm", "run", "--max-call-depth", "many", "m.wasm"},
@@ -145,9 +149,11 @@ func TestVersion(t *testing.T) {
 
 func TestParseRunArgs(t *testing.T) {
 	o, msg := parseRunArgs([]string{"--env", "A=1", "--env=B=x=y", "--max-memory-pages=3", "--max-call-depth", "9",
+		"--dir", "h", "--dir=a::b::c",
 		"--", "-weird.wasm", "--env", "C=3"})
 	want := runOptions{
 		env:    []string{"A=1", "B=x=y"},
+		dirs:   []wasi.Dir{{Host: "h", Guest: "h"}, {Host: "a", Guest: "b::c"}},
 		limits: vm.Limits{MaxMemoryPages: 3, MaxCallDepth: 9},
 		file:   "-weird.wasm",
 		args:   []string{"--env", "C=3"},
@@ -256,5 +262,52 @@ data: 0 segments, 0 bytes
 `
 	if code != exitOK || errText != "" || out != want {
 		t.Errorf("exit %d, stderr %q, stdout:\n%s", code, errText, out)
+	}
+}
+
+// dirModule's _start asks for fd 3's preopen: it exits with 50 + the length of the guest name, or with 8 when
+// fd 3 is not a preopen.
+func dirModule() []byte {
+	const wasi = "wasi_snapshot_preview1"
+	body := []byte{
+		0x00,                               // no locals
+		0x41, 0x03, 0x41, 0x00, 0x10, 0x00, // fd_prestat_get(3, 0)
+		0x45, 0x04, 0x7F, // if errno == 0
+		0x41, 0x00, 0x28, 0x02, 0x04, 0x41, 0x32, 0x6A, // i32.load [4]: the name length; + 50
+		0x05, 0x41, 0x08, // else 8
+		0x0B, 0x10, 0x01, // end; proc_exit
+		0x0B,
+	}
+	return cat(
+		[]byte("\x00asm\x01\x00\x00\x00"),
+		section(1, 3,
+			[]byte{0x60, 2, 0x7F, 0x7F, 1, 0x7F},
+			[]byte{0x60, 1, 0x7F, 0},
+			[]byte{0x60, 0, 0}),
+		section(2, 2,
+			cat(name(wasi), name("fd_prestat_get"), []byte{0x00, 0}),
+			cat(name(wasi), name("proc_exit"), []byte{0x00, 1})),
+		section(3, 1, []byte{2}),
+		section(5, 1, []byte{0x00, 1}),
+		section(7, 2, cat(name("_start"), []byte{0x00, 2}), cat(name("memory"), []byte{0x02, 0})),
+		section(10, 1, cat(uleb(len(body)), body)),
+	)
+}
+
+func TestWasmRunDir(t *testing.T) {
+	p := writeFile(t, dirModule())
+	dir := t.TempDir()
+	if code, out, errText := runCLI("wasm", "run", p); code != 8 || out != "" || errText != "" {
+		t.Errorf("no --dir: exit %d (want 8: no preopen), %q, %q", code, out, errText)
+	}
+	if code, _, errText := runCLI("wasm", "run", "--dir", dir+"::/abc", p); code != 54 {
+		t.Errorf("--dir HOST::/abc: exit %d, want 54; %q", code, errText)
+	}
+	if code, _, errText := runCLI("wasm", "run", "--dir="+dir, p); code != 50+len(dir) {
+		t.Errorf("--dir HOST: exit %d, want 50 + len(HOST) = %d; %q", code, 50+len(dir), errText)
+	}
+	code, out, errText := runCLI("wasm", "run", "--dir", filepath.Join(dir, "missing"), p)
+	if code != exitError || out != "" || !strings.HasPrefix(errText, "go4mini: ") {
+		t.Errorf("a missing directory: exit %d, %q, %q; want exit 1 and one error line", code, out, errText)
 	}
 }

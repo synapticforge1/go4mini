@@ -42,10 +42,12 @@ const helpWasmRun = `usage: go4mini wasm run [options] <file.wasm> [args...]
 
 Runs a WASI preview 1 command module, such as one built by "tinygo build -target=wasip1", on the go4mini VM.
 Options come before the file; everything after the file is the program's. The program gets the file name as its
-first argument, no environment variables unless given, and no file system.
+first argument, and no environment variables or files unless the options give them.
 
 options:
   --env NAME=VALUE        give the program an environment variable; repeatable
+  --dir HOST[::GUEST]     let the program use the directory HOST, under the name GUEST (default: HOST);
+                          repeatable; TinyGo programs work in the first one given
   --max-memory-pages N    allow at most N 64 KiB pages of memory (1 to 65536; default 65536)
   --max-call-depth N      allow at most N nested calls (default 100000)
   --                      end the options

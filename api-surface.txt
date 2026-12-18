@@ -4,6 +4,7 @@ command: go4mini inspect <file.wasm>
 command: go4mini version
 command: go4mini help [command]
 option: go4mini wasm run --env NAME=VALUE
+option: go4mini wasm run --dir HOST[::GUEST]
 option: go4mini wasm run --max-memory-pages N
 option: go4mini wasm run --max-call-depth N
 option: go4mini wasm run --
