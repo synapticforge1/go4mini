@@ -1,18 +1,18 @@
 # STATE: go4mini
 
-Updated: 2026-12-17, O-44 WASI files (preopens, `wasm run --dir`) merged and pushed
+Updated: 2026-12-17, O-47 WASI files hardened, merged and pushed
 
 ## Version
 - Released: nothing
-- `main` pushed to GitHub with O-44 (2026-12-17); release.yml run 50180766853 green (checks only, O-13)
-- Working branch: `main` (O-44 merged with the owner's go)
+- `main` pushed to GitHub with O-47 (2026-12-17); O-44's release.yml run 50190860918 was green (checks only)
+- Working branch: `main` (O-47 merged with the owner's go)
 
 ## Now
 - The VM exists (vm.md): wasm decoder, compiler to a flat form, explicit-stack interpreter, WASI preview 1
-  with files under preopened directories, `go4mini wasm run`. 8 TinyGo-built programs, and a files program,
-  give native Go's stdout, exit code (and file tree).
-- Size (win-x64): the command 355,328 bytes built by TinyGo, 2,279,936 by Go; as wasip1 the VM alone 317,285, the
-  whole command 344,286 (files cost the VM 60 KB, vm.md). Speed not measured.
+  with files under preopened directories (rights per fd, `os.Root`), `go4mini wasm run`. 8 TinyGo-built programs,
+  and a files program, give native Go's stdout, exit code (and file tree); wasi-testsuite 72/72 on Linux.
+- Size (win-x64): the command 365,568 bytes built by TinyGo, 2,394,112 by Go; as wasip1 the VM alone 344,483, the
+  whole command 371,506 (files cost the VM 60 KB, hardening 27 KB more; vm.md). Speed not measured.
 - The gate is local, one command: `bun scripts/gate.ts` (testing.md). CI only publishes (release.md):
   bump.ts → release.ts (pushes main) → CI tags, makes the page, reads the Go proxy back.
 - Decisions DD-01 to DD-22 all decided (design-decisions.md); reuse plan in reuse-audit.md.
@@ -27,7 +27,7 @@ Updated: 2026-12-17, O-44 WASI files (preopens, `wasm run --dir`) merged and pus
 
 ## Next
 1. O-12 closes with the first release's green run; before a release, O-92 (the review set's slots).
-2. O-47: WASI files hardened (one host call per path, so a racing host process cannot lead a program out).
+2. O-48 (deferred): the TinyGo build's `openat` walk, so it too holds its preopens against a racing process.
 3. O-73 / O-74: a real validator and the spec testsuite, before any untrusted module is loaded.
 4. O-05: the extension spike (goroutine switch native vs asyncify-lowered), measured.
 5. O-02 / O-03: the gap corpus; then O-20 / O-21, the start of go4mini's own compiler.

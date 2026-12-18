@@ -20,13 +20,13 @@ non-test `.go` lines, measured that day. "Unmeasured" means nobody has counted i
 | Go std `go/types`, `go/ast`, `go/parser`, `go/constant`, `go/build` | BSD-3, Go Authors | std | TAKE | front end (DD-15) |
 | x/tools `go/ssa`, `ssautil`, `go/packages`, `go/callgraph/rta` | BSD-3, Go Authors | unmeasured | TAKE | front end, RTA for O-23 |
 | x/sync, x/mod (pulled in by `go/packages`) | BSD-3, Go Authors | small | TAKE | indirect only |
-| TinyGo `loader/` | BSD-3, TinyGo Authors | 2,056 | PORT | GOROOT overlay merge + `go list` (O-20) |
-| TinyGo `compileopts/` | BSD-3 | 1,799 | PORT (parts) | build tags, target description |
+| TinyGo `loader/` | BSD-3, TinyGo Authors | 2,056 | REFERENCE; NEW in go4mini (owner) | GOROOT overlay merge + `go list` (O-20) |
+| TinyGo `compileopts/` | BSD-3 | 1,799 | REFERENCE; NEW in go4mini (owner) | build tags, target description |
 | TinyGo `src/` overlay tree | BSD-3 (+ Go Authors) | see below | REFERENCE (DD-22) | runtime, reflect semantics |
 | TinyGo `compiler/` | BSD-3 | 17,337 | REFERENCE | how each Go construct lowers to the runtime |
 | TinyGo `transform/` | BSD-3 | 4,523 | REFERENCE | `allocs.go`: its escape analysis (LLVM-level) |
 | TinyGo `interp/` | BSD-3 | 3,945 | REFERENCE | package init evaluated at compile time (O-25) |
-| TinyGo `cgo/` | BSD-3 | 4,478 | REFERENCE, later PORT | cgo (DD-19, O-55) |
+| TinyGo `cgo/` | BSD-3 | 4,478 | REFERENCE (owner: never ported) | cgo (DD-19, O-55) |
 | TinyGo `builder/` | BSD-3 | 7,757 | REFERENCE | build orchestration; mostly LLVM and linkers |
 | Go `cmd/compile/internal/escape` | BSD-3, Go Authors | 3,515 | REFERENCE / PORT | escape analysis for arenas (O-24, O-31) |
 | x/tools `go/ssa/interp` | BSD-3, Go Authors | 9,869 | REFERENCE, ORACLE | an SSA interpreter for all of Go: VM semantics |
@@ -68,6 +68,9 @@ non-test `.go` lines, measured that day. "Unmeasured" means nobody has counted i
 ## What the audit adds to the plan
 
 - **DD-22 (owner, decided):** go4mini's own contract; Go is the only upstream tracked (design-decisions.md).
+- **No TinyGo code at all (owner, 2026-12-17):** "I would rather have no TinyGo notice at all." The loader and
+  the build options are written fresh, not ported; TinyGo is read (REFERENCE), never copied, so no go4mini
+  source or binary carries a TinyGo notice. Code from Go may still be ported under its own notice.
 - **O-08:** the VM can start before go4mini's compiler exists. TinyGo's `wasip1` output today uses
   `gc=precise` and `scheduler=asyncify`: standard wasm, which the go4mini VM must run anyway (DD-11). TinyGo
   is then the first test input and a size comparison (DD-12 already makes TinyGo a build tool).

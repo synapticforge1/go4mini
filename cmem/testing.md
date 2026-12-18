@@ -10,7 +10,8 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
 | format | `gofmt -l internal cmd tests` | prints nothing (never run gofmt on `upstream/` or `cmem/`) |
 | vet | `go vet ./...` | exit 0 (`upstream/tinygo` is its own module, outside `./...`) |
 | unit | `go test ./internal/... ./cmd/... -count=1` | exit 0; includes the surface test (release.md) |
-| compat | `go test ./tests -count=1`, `GO4MINI_REQUIRE_TINYGO=1` | exit 0; 8 + 1 subtests PASS; no TinyGo is a failure |
+| wasi-testsuite | `bun scripts/wasi-testsuite.ts` | the pinned files are in `out/wasi-testsuite`, each sha256 equal to `tests/wasi-testsuite.lock` |
+| compat | `go test ./tests -count=1`, `GO4MINI_REQUIRE_TINYGO=1`, `GO4MINI_REQUIRE_WASI_TESTSUITE=1` | exit 0; 8 + 1 + 72 subtests; no TinyGo or suite is a failure |
 | size | `bun scripts/size-gate.ts` | the VM alone and the whole command, as wasip1, within `tests/size-ceiling.txt` |
 | scripts | `bun test scripts/` | exit 0 (16 tests of `ci-release.ts` against a mock GitHub, proxy and sumdb) |
 | memory | `bun scripts/check-cmem.ts` | exit 0 |
@@ -22,6 +23,11 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
   argument: a fresh one natively, a second one preopened as `/data` on the VM. Stdout, exit code and the tree
   left behind must match. Escapes cannot be compared with a native run (it would escape): `internal/wasi`
   tests them on the host functions directly, symlinks included (they skip where the OS refuses symlinks).
+- wasi-testsuite (O-47): WebAssembly/wasi-testsuite's preview 1 tests (rust, c, assemblyscript; Apache-2.0,
+  fetched, never committed), pinned by commit in `tests/wasi-testsuite.lock` (`--pin SHA` re-pins). Each test
+  gets a fresh copy of its root preopened as `/`; exit code, and stdout / stderr when the spec gives them.
+  `tests/wasi-testsuite-expect.txt` lists expected failures, `GOOS:` for one OS; a listed test that passes fails.
+  Linux runs in WSL (Go from go.dev, sha256-checked, in /tmp): 72 of 72; win-x64 71 (one listed).
 - Test programs print only deterministic output: no addresses, no map order, no times, no out-of-range
   float-to-int conversions (implementation-defined; TinyGo saturates, gc on amd64 does not). Test data uses the
   reserved example domains (`example.com`, `.invalid`), the only addresses the privacy step allows besides the
@@ -30,11 +36,11 @@ review-process.md § 10, owner 2026-11-17; the owner removed go4mini's test CI o
   a line); without the file the step says it ran the generic patterns only.
 - Size ceilings, one line per artifact and platform ID: `go4mini-vm.wasm` is `internal/probe/vmrun`, the VM and
   WASI alone (what ships with a program); `go4mini-cli.wasm` is the whole command. A wasm build is byte-identical
-  between runs on one host, but TinyGo's builds differ by host: linux-x64 is 16 bytes bigger than win-x64 in the
-  Code section (2026-12-17; measure linux-x64 in WSL). A ceiling only moves on purpose: `--update` on that
+  between runs on one host, but TinyGo's builds differ by host: linux-x64 is 24 bytes bigger than win-x64 in the
+  Code section (2026-12-17, O-47; 16 at O-44; measure linux-x64 in WSL). A ceiling only moves on purpose: `--update` on that
   platform, committed with the reason. When the gate says an artifact is under its ceiling, lower it. It stands
   in for O-81 until the compiler exists.
 - Never put a `.go` file under `out/`: it is gitignored but inside the module, and `go vet ./...` compiles it.
 - Every new test is inverted once (break the code on purpose, watch it fail for the right reason).
-- Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM, 8 WASI and 13 CLI tests; compat 8
-  subtests and 1 files subtest; scripts 16 tests.
+- Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM, 14 WASI and 13 CLI tests; compat 8
+  subtests, 1 files subtest and 72 wasi-testsuite subtests (TestWASITestsuite); scripts 16 tests.

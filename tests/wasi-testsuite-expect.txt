@@ -1,0 +1,4 @@
+# wasi-testsuite tests go4mini is known to fail: "suite/test reason", one a line (TestWASITestsuite).
+# "GOOS: suite/test reason" expects the failure on that OS alone.
+windows: rust/symlink_filestat a symlink's own times cannot be set here (ENOTSUP): only Linux has it (lchtimes_linux.go)
+darwin: rust/symlink_filestat a symlink's own times cannot be set here (ENOTSUP): only Linux has it (lchtimes_linux.go)

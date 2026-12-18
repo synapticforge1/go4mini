@@ -25,3 +25,10 @@
   12 CLI tests, 12 one-line mutants each caught (commit `b709f4e` says 13 tests; it is 12).
 - **O-90** (closed 2026-12-17) Letter C70 verified and closed by go4mini: `projects.md:119`,
   `layout-and-packaging.md:49` in the workspace; file moved to the workspace's `archive/letters/C70.md`.
+- **O-47** (closed 2026-12-17) WASI files hardened. Built by Go, every path goes to an `os.Root`, so a host
+  process swapping a directory for a symlink cannot lead a program out (attacker test, linux-x64 and win-x64).
+  Rights per fd (wasmtime's preview 1 model); dev, ino, nlink in filestat and readdir; `..` stops at the dir fd;
+  path_link, path_symlink, path_filestat_set_times, fd_fdstat_set_flags / set_rights, fd_allocate, fd_advise,
+  fd_filestat_set_times, fd_renumber, fd_sync, fd_datasync, sock_shutdown; poll_oneoff fd events. Gate:
+  wasi-testsuite, 72 of 72 on linux-x64, 71 on win-x64 (a symlink's own times: ENOTSUP). Cost 27 KB of the
+  wasip1 VM. Left: the TinyGo build's `openat` walk, as O-48 (deferred, vm.md known gaps).

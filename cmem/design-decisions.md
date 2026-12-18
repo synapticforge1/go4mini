@@ -78,7 +78,8 @@ An agent gathers evidence for a 🗓️ item and stops; it never decides one.
   Rule that follows: the only upstream go4mini follows is Go. Code taken from TinyGo (e.g. its loader) is a
   one-time port that go4mini then owns, keeps TinyGo's BSD 3-Clause notice on, and never re-syncs. TinyGo stays
   a build tool for the VM (DD-12) and a size and test comparison (DD-20, O-08); a new TinyGo is installed and
-  re-measured like any tool, not merged.
+  re-measured like any tool, not merged. Amended 2026-12-17 (owner: "I would rather have no TinyGo notice at
+  all"): nothing is taken from TinyGo, not even a one-time port; its loader and build options are written new.
 
 ## 🗓️ OWNER: questions still open
 
