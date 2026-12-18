@@ -8,8 +8,8 @@ adapted from another project stays under its own licence, and every such use is 
 > the [Adoption Checklist](#adoption-checklist) and add a ledger entry. Reimplementing an idea without copying
 > code needs no entry; porting a function always needs one.
 >
-> Code taken from TinyGo is a one-time port that go4mini then owns and never re-syncs: go4mini tracks only Go
-> upstream (design decision DD-22).
+> No code is taken from TinyGo, not even a one-time port (owner, 2026-12-17: no TinyGo notice at all): go4mini
+> reads TinyGo to learn how it works and writes its own. Go is the only upstream it tracks (design decision DD-22).
 >
 > **Status (2026-12-17):** go4mini's code is 100% original. No third-party code is incorporated, and `go.mod`
 > has no requirements.
@@ -67,5 +67,9 @@ These are used to build or test go4mini; none of their code is in go4mini or its
 - **TinyGo** (BSD 3-Clause, The TinyGo Authors): builds the VM binary (DD-12) and the wasip1 programs the tests
   run (`tests/tinygo_test.go`). A build tool only.
 - **wazero** (Apache-2.0, Tetrate): a behavioural oracle run in one-off checks; not in `go.mod`.
+- **wasi-testsuite** (Apache-2.0, the WebAssembly community group's contributors): its prebuilt WASI preview 1
+  test modules and specs, fetched by `scripts/wasi-testsuite.ts` into the gitignored `out/` at a pinned commit
+  and run by `tests/wasitestsuite_test.go`. Never committed; only their names and hashes are
+  (`tests/wasi-testsuite.lock`).
 - **Planned, not yet adopted:** `golang.org/x/tools` (BSD 3-Clause) for the front end (DD-15). It gets a
   ledger entry when `go.mod` first requires it.
