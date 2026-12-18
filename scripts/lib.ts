@@ -172,3 +172,27 @@ export function readChangelog(): string {
   return existsSync(p) ? readFileSync(p, "utf8") : "";
 }
 
+
+// The records that may change between a finished review and the release: the release notes (U2) and project
+// memory. The gate's privacy step scans both again on the release's own run.
+export const AFTER_REVIEW = (f: string) => f === "CHANGELOG.md" || f.startsWith("cmem/");
+
+// reviewVerdict is release.ts's review check (cmem/review-process.md § 7). issues is the text of the gitignored
+// cmem/review-issues.md (null: there is none); its last `Review complete: <commit>` line names the commit the five
+// required reviews cleared. changedSince(commit) lists the files changed from that commit to the release's base
+// (HEAD^, before the bump commit), or gives null when the commit is not the base or an ancestor of it.
+export function reviewVerdict(issues: string | null, changedSince: (commit: string) => string[] | null): { ok: boolean; msg: string } {
+  if (issues === null) return { ok: false, msg: "no cmem/review-issues.md: run the review set first (cmem/review-process.md)" };
+  const lines = [...issues.matchAll(/^Review complete: ([0-9a-f]{40})[ \t]*$/gm)];
+  if (lines.length === 0) {
+    return { ok: false, msg: 'cmem/review-issues.md has no "Review complete: <40-hex commit>" line: the review is not finished' };
+  }
+  const commit = lines[lines.length - 1]![1]!;
+  const changed = changedSince(commit);
+  if (changed === null) return { ok: false, msg: `the reviewed commit ${commit.slice(0, 7)} is not the release's base or an ancestor of it` };
+  const late = changed.filter((f) => !AFTER_REVIEW(f));
+  if (late.length > 0) {
+    return { ok: false, msg: `changed since the review of ${commit.slice(0, 7)} (they need a review): ${late.join(", ")}` };
+  }
+  return { ok: true, msg: `review complete at ${commit.slice(0, 7)}; since then ${changed.length ? changed.join(", ") : "nothing"} changed` };
+}

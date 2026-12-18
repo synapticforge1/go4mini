@@ -4,15 +4,17 @@
 //
 //   bun scripts/gate.ts            every step; stops at the first failure
 //   bun scripts/gate.ts --list     print the steps
+//   bun scripts/gate.ts --only X   run the one step whose name starts with the word X (privacy, size, ...)
 //
 // TinyGo and the fetched wasi-testsuite are required (GO4MINI_REQUIRE_TINYGO=1, GO4MINI_REQUIRE_WASI_TESTSUITE=1):
 // a skipped compat test does not pass the gate.
 // The privacy step searches tracked and untracked (not ignored) files for machine paths and email addresses,
-// plus one extended regex per line of cmem/local/privacy-patterns.txt (gitignored: personal tokens stay local).
+// plus one extended regex per line of cmem/local/privacy-patterns.txt (gitignored: personal tokens stay local);
+// then every commit message on HEAD the same way, and it fails if cmem/review-issues.md or cmem/local is tracked.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, run } from "./lib.ts";
+import { ROOT, git, run } from "./lib.ts";
 
 type Step = { name: string; check: () => { ok: boolean; out: string } };
 
@@ -40,20 +42,23 @@ function privacy(): { ok: boolean; out: string } {
   if (existsSync(local)) {
     for (const l of readFileSync(local, "utf8").split(/\r?\n/)) if (l.trim() && !l.startsWith("#")) paths.push(l.trim());
   }
+  // The private files are gitignored; one that was ever added stays tracked regardless, so ask git.
+  const tracked = git(["ls-files", "--", "cmem/review-issues.md", "cmem/local"]).trim();
+  if (tracked !== "") return { ok: false, out: `tracked, but private (git rm --cached them):\n${tracked}` };
   const args = ["git", "grep", "--untracked", "-I", "-n", "-i", "-E"];
   for (const p of [...paths, EMAIL]) args.push("-e", p);
   args.push("--", ".", ":!cmem/local");
   const r = run(args);
   const note = existsSync(local) ? "" : "note: no cmem/local/privacy-patterns.txt; generic patterns only";
-  if (r.code === 1) return { ok: true, out: note };
-  if (r.code !== 0) return { ok: false, out: r.out };
+  if (r.code !== 0 && r.code !== 1) return { ok: false, out: r.out };
   const pathRes = paths.map((p) => new RegExp(p, "i"));
   // A hit is a line with a path pattern, or with an address other than the allowed ones.
-  const hits = r.out.split("\n").filter((l) => {
-    if (l.trim() === "") return false;
-    if (pathRes.some((re) => re.test(l))) return true;
-    return (l.match(new RegExp(EMAIL, "gi")) ?? []).some((e) => !allowedEmail(e));
-  });
+  const hit = (l: string) =>
+    l.trim() !== "" &&
+    (pathRes.some((re) => re.test(l)) || (l.match(new RegExp(EMAIL, "gi")) ?? []).some((e) => !allowedEmail(e)));
+  const hits = r.code === 1 ? [] : r.out.split("\n").filter(hit);
+  // Commit messages are published with the history: every message on HEAD, the same patterns.
+  for (const [i, l] of git(["log", "--format=%h %B"]).split("\n").entries()) if (hit(l)) hits.push(`commit message line ${i + 1}: ${l}`);
   return { ok: hits.length === 0, out: hits.length ? hits.join("\n") : note };
 }
 
@@ -83,7 +88,13 @@ if (process.argv.includes("--list")) {
   process.exit(0);
 }
 
-for (const s of steps) {
+const only = process.argv.indexOf("--only");
+const chosen = only < 0 ? steps : steps.filter((s) => s.name.split(" ")[0] === process.argv[only + 1]);
+if (chosen.length === 0) {
+  console.error(`gate: no step "${process.argv[only + 1] ?? ""}" (--list shows them)`);
+  process.exit(2);
+}
+for (const s of chosen) {
   const start = Date.now();
   const r = s.check();
   const secs = ((Date.now() - start) / 1000).toFixed(1);
@@ -95,4 +106,4 @@ for (const s of steps) {
   if (r.out.trim() && s.name === "privacy") console.log(r.out.trim());
   console.log(`gate: ${s.name} ok (${secs} s)`);
 }
-console.log("gate: all steps passed");
+console.log(only < 0 ? "gate: all steps passed" : "gate: that step passed (the rest did not run)");
