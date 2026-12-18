@@ -16,7 +16,7 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-05** Spike for DD-11: a tiny wasm interpreter with one go4mini extension (goroutine switch) run natively,
   against the same program lowered to standard wasm (asyncify-style); measure speed and size on five programs.
   Delete the spike after; keep the numbers.
-- **O-06** The VM's own size (DD-12): win-x64 measured (355,328 bytes with files, TinyGo default collector; vm.md). Left:
+- **O-06** The VM's own size (DD-12): win-x64 measured (365,568 bytes, TinyGo default collector; vm.md). Left:
   the other five platforms, and a build without TinyGo's collector (`-gc=leaking` fails to link on
   windows/amd64 in TinyGo 0.45; try `-gc=none` or the next TinyGo).
 
@@ -52,12 +52,12 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-42** Interpreter loop, calls, defer / panic / recover, closures, interfaces, type switches.
 - **O-43** Scheduler: goroutines, channels, `select`, timers, `sync` primitives, deadlock detection.
 - **O-44** Host bridge per OS: processes (`os/exec`, a TinyGo gap), env, time, signals, net poller. Files are
-  done for WASI preview 1 (2026-12-17: preopens, `wasm run --dir`; vm.md); what is left of files is O-47.
-- **O-47** WASI files, hardened: resolve and use a path in one host call (`os.Root` where the VM is built by
-  Go, `openat` with `O_NOFOLLOW` elsewhere), closing the check-then-use gap (vm.md, known gaps); rights narrowed
-  per fd instead of all rights; inode and device numbers in filestat; `fd_fdstat_set_flags`, `path_link`,
-  `path_symlink`, `fd_allocate`, `fd_advise`, `path_filestat_set_times` (ENOSYS today). Gate: the wasi-testsuite
-  file tests, and an attacker test that swaps a directory for a symlink while the program runs.
+  done for WASI preview 1 (O-44, hardened by O-47; vm.md); what is left of files is O-48.
+- **O-48** WASI files on go4mini built by TinyGo, hardened as the Go build is (left from O-47): TinyGo has no
+  `os.Root`, so walk each path with `openat` and `O_NOFOLLOW` (`//export openat` and the other `*at` calls of
+  musl, libSystem and wasi-libc; Windows TinyGo stays a gap); and a symlink's own times off Linux. Deferred
+  2026-12-17: users get the Go build (`go install`), and the walk would grow the size-gated wasip1 VM. Gate:
+  `TestRaceCannotEscape` runs (not skips) on the TinyGo build, on linux-x64 and wasip1.
 - **O-45** One OS thread per program (DD-14); a VM thread pool runs many programs in parallel.
 - **O-46** The VM built by TinyGo (DD-12), later by go4mini itself (self-hosting gate: it builds itself).
 
@@ -72,7 +72,10 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
   refused at build time (never a silent stub, as TinyGo's pprof is).
 - **O-54** Gate: `go test std` pass rate against `gc`, per package, ratcheted (a pass never silently drops).
 - **O-55** cgo (DD-19): in scope, later. First the owner's design discussions; nothing is built before them.
-  Until then, cgo packages are refused at build time with a clear message, never a silent stub.
+  Until then, cgo packages are refused at build time with a clear message, never a silent stub. The owner
+  wants a broad discussion first (2026-12-17), covering three things: importing C libraries; go4mini building
+  C-ABI-compatible libraries (as Go's `c-shared` / `c-archive` and `//export` do); and how both keep memory
+  safety intact (what C may hold or free of Go memory, and what the VM's isolation still promises).
 
 ## Phase 6: shipping modes
 

@@ -51,8 +51,9 @@ fails to load or traps, and 2 when the command line is wrong.
 
 The program gets no environment variables and no file system unless you say so. `--env NAME=VALUE` passes a
 variable (repeat it for more). `--dir HOST[::GUEST]` lets the program use the directory HOST, under the name
-GUEST (HOST by default), and nothing outside it; TinyGo programs work in the first one given. Preopen only
-directories no one else writes to while the program runs. `--max-memory-pages N` and `--max-call-depth N` limit
+GUEST (HOST by default), and nothing outside it, even if another process changes the directory while the
+program runs; TinyGo programs work in the first one given. (A go4mini built with TinyGo lacks that last
+guard: give it only directories no one else writes to.) `--max-memory-pages N` and `--max-call-depth N` limit
 the memory and the call depth. Options go before the file; everything after the file goes to the program.
 
 `go4mini inspect` lists a module's sections and their sizes, its imports, exports and memory. The listing is
