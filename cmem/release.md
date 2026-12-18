@@ -23,7 +23,7 @@ copied from it (loader-go is MIT under a personal name; go4mini is BSD-3, DD-16)
 Local, the owner's machine:
 
 - **U1** The go and the level are the owner's; the level is a required argument. The review set (five reviews,
-  review-process.md) runs first: its slots are filled under O-92, before the first release.
+  review-process.md) runs first and ends with `Review complete: <commit>` in the gitignored review-issues.md.
 - **U2** Release notes go into CHANGELOG.md `## [Unreleased]` and are merged into main first.
 - **U3** `bun scripts/bump.ts patch|minor|major` (`--dry-run` first): refuses a dirty tree, a stale surface, a step
   below the floor (removed or changed line: major; added: minor), a major floor without README's
@@ -32,7 +32,8 @@ Local, the owner's machine:
   It stamps CHANGELOG.md and the README row and commits `bump to vX.Y.Z` with only those files. First: v0.0.0.
 - **U4** `bun scripts/release.ts --dry-run`, then without: clean tree, on main, HEAD = GitHub's main plus the bump
   commit, the tag absent here, on GitHub and in the proxy's version list (never `.info`: it caches the miss);
-  the whole gate (`scripts/gate.ts`) and the compatibility gate; then it pushes main only and reads it back.
+  the review finished on the base with only CHANGELOG.md and cmem/ changed since (review-process.md § 1); the
+  whole gate (`scripts/gate.ts`) and the compatibility gate; then it pushes main only and reads it back.
 
 CI, `.github/workflows/release.yml`, on every push of main; no job checks the repository out:
 

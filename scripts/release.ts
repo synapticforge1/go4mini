@@ -5,12 +5,16 @@
 //
 // It refuses unless the tree is clean (untracked files count), the branch is main, HEAD is GitHub's main plus
 // exactly the bump commit, CHANGELOG.md's top version is the bumped one, and the tag is absent here, on GitHub
-// and on the Go proxy. Then it runs the whole gate (scripts/gate.ts) and the compatibility gate for the version,
+// and on the Go proxy, and the review set is finished: the gitignored cmem/review-issues.md names, in a line
+// `Review complete: <commit>`, the base or an ancestor of it, and since then only CHANGELOG.md and cmem/ have
+// changed (lib.ts reviewVerdict). Then it runs the whole gate (scripts/gate.ts) and the compatibility gate for the version,
 // and pushes main ONLY, reading it back with `git ls-remote`. It never makes or pushes a tag: CI tags after its
 // checks (U6), makes the Release page (U7) and reads the proxy back (U8). --dry-run runs every guard and the
 // gate and pushes nothing. GOPROXY_URL overrides the proxy (a rehearsal's mock).
 
-import { MODULE, git, readChangelog, run, stepCheck, topVersion } from "./lib.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MODULE, ROOT, git, readChangelog, reviewVerdict, run, stepCheck, topVersion } from "./lib.ts";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
@@ -65,6 +69,15 @@ try {
 }
 if (listed.includes(tag)) blocked(`the Go proxy already lists ${MODULE}@${tag}`);
 console.log(`guards: clean; main = origin/main + "bump to ${tag}"; ${tag} absent here, on origin and on the proxy`);
+
+// --- the review set (workspace review-process.md § 9): finished on the base, nothing reviewed changed since ---
+const issuesFile = join(ROOT, "cmem", "review-issues.md");
+const review = reviewVerdict(existsSync(issuesFile) ? readFileSync(issuesFile, "utf8") : null, (commit) => {
+  if (run(["git", "merge-base", "--is-ancestor", commit, parent]).code !== 0) return null;
+  return git(["diff", "--name-only", commit, parent]).split("\n").filter(Boolean);
+});
+if (!review.ok) blocked(review.msg);
+console.log(`review: ${review.msg}`);
 
 // --- the gate, then the compatibility gate for this version ---
 const gate = run(["bun", "scripts/gate.ts"]);

@@ -1,11 +1,11 @@
 # STATE: go4mini
 
-Updated: 2026-12-17, O-47 WASI files hardened, merged and pushed
+Updated: 2026-12-17, O-92 the review set's slots filled, merged and pushed; tier 3 confirmed
 
 ## Version
 - Released: nothing
-- `main` pushed to GitHub with O-47 (2026-12-17); O-44's release.yml run 50190860918 was green (checks only)
-- Working branch: `main` (O-47 merged with the owner's go)
+- `main` pushed to GitHub with O-92 (2026-12-17); O-47's release.yml run 50198850745 was green (checks only)
+- Working branch: `main` (O-92 merged with the owner's go)
 
 ## Now
 - The VM exists (vm.md): wasm decoder, compiler to a flat form, explicit-stack interpreter, WASI preview 1
@@ -26,7 +26,7 @@ Updated: 2026-12-17, O-47 WASI files hardened, merged and pushed
 - Platforms passed: none
 
 ## Next
-1. O-12 closes with the first release's green run; before a release, O-92 (the review set's slots).
+1. O-12 closes with the first release's green run; before it, "review" (the five classes, review-process.md).
 2. O-48 (deferred): the TinyGo build's `openat` walk, so it too holds its preopens against a racing process.
 3. O-73 / O-74: a real validator and the spec testsuite, before any untrusted module is loaded.
 4. O-05: the extension spike (goroutine switch native vs asyncify-lowered), measured.
