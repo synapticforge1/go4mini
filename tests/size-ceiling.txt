@@ -1,4 +1,4 @@
-linux-x64 go4mini-cli.wasm 344302
-linux-x64 go4mini-vm.wasm 317301
-win-x64 go4mini-cli.wasm 344286
-win-x64 go4mini-vm.wasm 317285
+linux-x64 go4mini-cli.wasm 371530
+linux-x64 go4mini-vm.wasm 344507
+win-x64 go4mini-cli.wasm 371506
+win-x64 go4mini-vm.wasm 344483

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/synapticforge1/go4mini/internal/vm"
 	"github.com/synapticforge1/go4mini/internal/wasm"
@@ -96,7 +97,7 @@ func TestResolveStaysInside(t *testing.T) {
 		{"sub/../../outside.txt", errnoNotcapable},
 		{"/outside.txt", errnoNotcapable},
 		{"", errnoNoent},
-		{"a\x00b", errnoNotcapable},
+		{"a\x00b", errnoInval},
 	}
 	if runtime.GOOS == "windows" {
 		cases = append(cases, []struct {
@@ -111,15 +112,16 @@ func TestResolveStaysInside(t *testing.T) {
 		}...)
 	}
 	for _, c := range cases {
-		host, _, e := fx.h.resolve(3, c.path, true)
+		t2, e := fx.h.resolve(3, c.path, true, 0)
+		host := t2.name
 		if e != c.want {
 			t.Errorf("resolve(%q) = %q, errno %d; want errno %d", c.path, host, e, c.want)
 		}
 	}
-	if _, _, e := fx.h.resolve(0, "x", true); e != errnoNotdir {
+	if _, e := fx.h.resolve(0, "x", true, 0); e != errnoNotdir {
 		t.Errorf("a path under stdin: errno %d, want ENOTDIR", e)
 	}
-	if _, _, e := fx.h.resolve(9, "x", true); e != errnoBadf {
+	if _, e := fx.h.resolve(9, "x", true, 0); e != errnoBadf {
 		t.Errorf("a path under fd 9: errno %d, want EBADF", e)
 	}
 }
@@ -152,13 +154,14 @@ func TestSymlinksStayInside(t *testing.T) {
 		{"loop1", true, errnoLoop},
 	}
 	for _, c := range cases {
-		host, _, e := fx.h.resolve(3, c.path, c.follow)
+		t2, e := fx.h.resolve(3, c.path, c.follow, 0)
+		host := t2.name
 		if e != c.want {
 			t.Errorf("resolve(%q, follow %v) = %q, errno %d; want errno %d", c.path, c.follow, host, e, c.want)
 		}
 	}
-	if host, _, _ := fx.h.resolve(3, "inside/in.txt", false); host != filepath.Join(root, "sub", "in.txt") {
-		t.Errorf("inside/in.txt resolved to %q", host)
+	if t2, _ := fx.h.resolve(3, "inside/in.txt", false, 0); t2.name != "sub/in.txt" {
+		t.Errorf("inside/in.txt resolved to %q", t2.name)
 	}
 }
 
@@ -211,7 +214,7 @@ func TestOpenReadWrite(t *testing.T) {
 	fx.write("f.txt", "0123456789")
 	mem := fx.in.Memory()
 	p, n := fx.str(300, "f.txt")
-	const read, write = 1 << 1, 1 << 6
+	const read, write = 1<<1 | 1<<2 | 1<<5, 1 << 6 // read with seek and tell; write
 	if e := fx.call("path_open", 3, 0, p, n, 0, read, 0, 0, 100); e != errnoSuccess {
 		t.Fatalf("path_open: errno %d", e)
 	}
@@ -337,6 +340,36 @@ func TestAppendAndFdstat(t *testing.T) {
 	}
 }
 
+// TestRightsOnlyNarrow: an fd gets the rights asked for that its directory passes on and that suit a file; a
+// call it lacks the right for is ENOTCAPABLE; fd_fdstat_set_rights may drop rights but never add them.
+func TestRightsOnlyNarrow(t *testing.T) {
+	fx := newFixture(t, "/data")
+	fx.write("f.txt", "f")
+	mem := fx.in.Memory()
+	p, n := fx.str(300, "f.txt")
+	if e := fx.call("path_open", 3, 0, p, n, 0, rightFdWrite|rightPathOpen, 0, 0, 100); e != errnoSuccess {
+		t.Fatalf("path_open: errno %d", e)
+	}
+	fd := uint64(le.Uint32(mem[100:]))
+	if e := fx.call("fd_fdstat_get", fd, 200); e != errnoSuccess || le.Uint64(mem[208:]) != rightFdWrite {
+		t.Errorf("fd_fdstat_get: errno %d, base %#x; want only FD_WRITE (PATH_OPEN does not suit a file)", e, le.Uint64(mem[208:]))
+	}
+	le.PutUint32(mem[400:], 500)
+	le.PutUint32(mem[404:], 1)
+	if e := fx.call("fd_read", fd, 400, 1, 104); e != errnoNotcapable {
+		t.Errorf("fd_read without FD_READ: errno %d, want ENOTCAPABLE", e)
+	}
+	if e := fx.call("fd_fdstat_set_rights", fd, rightFdWrite|rightFdRead, 0); e != errnoNotcapable {
+		t.Errorf("adding FD_READ: errno %d, want ENOTCAPABLE", e)
+	}
+	if e := fx.call("fd_fdstat_set_rights", fd, 0, 0); e != errnoSuccess {
+		t.Fatalf("dropping every right: errno %d", e)
+	}
+	if e := fx.call("fd_write", fd, 400, 1, 104); e != errnoNotcapable {
+		t.Errorf("fd_write after FD_WRITE was dropped: errno %d, want ENOTCAPABLE", e)
+	}
+}
+
 func TestRemoveRules(t *testing.T) {
 	fx := newFixture(t, "/data")
 	fx.write("full/f.txt", "f")
@@ -376,4 +409,176 @@ func TestReaddirRewinds(t *testing.T) {
 	if after := count(); after != before+24+3 {
 		t.Errorf("reading again from cookie 0 used %d bytes, want %d: the new file is missing", after, before+27)
 	}
+}
+
+// TestDotDotStaysUnderTheFd: ".." may not climb above the directory fd a path starts from, even when it would
+// stay inside the preopen (wasi-testsuite rust/interesting_paths).
+func TestDotDotStaysUnderTheFd(t *testing.T) {
+	fx := newFixture(t, "/data")
+	fx.write("sub/in.txt", "in")
+	p, n := fx.str(0, "sub")
+	if e := fx.call("path_open", 3, 0, p, n, 2, rightPathOpen, fileRights, 0, 100); e != errnoSuccess {
+		t.Fatalf("opening sub: errno %d", e)
+	}
+	sub := le.Uint32(fx.in.Memory()[100:])
+	for path, want := range map[string]uint64{
+		"in.txt":            errnoSuccess,
+		"x/../in.txt":       errnoSuccess,
+		"..":                errnoNotcapable,
+		"../sub/in.txt":     errnoNotcapable,
+		"./../sub/in.txt/.": errnoNotcapable,
+	} {
+		if _, e := fx.h.resolve(sub, path, true, 0); e != want {
+			t.Errorf("resolve(sub, %q): errno %d, want %d", path, e, want)
+		}
+	}
+}
+
+// TestReaddirInodes: fd_readdir gives "." and each entry the inode number filestat reports for them.
+func TestReaddirInodes(t *testing.T) {
+	fx := newFixture(t, "/data")
+	fx.write("f", "x")
+	mem := fx.in.Memory()
+	if e := fx.call("fd_filestat_get", 3, 200); e != errnoSuccess {
+		t.Fatalf("fd_filestat_get: errno %d", e)
+	}
+	dirIno := le.Uint64(mem[208:])
+	p, n := fx.str(0, "f")
+	if e := fx.call("path_filestat_get", 3, 0, p, n, 200); e != errnoSuccess {
+		t.Fatalf("path_filestat_get: errno %d", e)
+	}
+	fileIno := le.Uint64(mem[208:])
+	if e := fx.call("fd_readdir", 3, 1000, 4000, 0, 100); e != errnoSuccess {
+		t.Fatalf("fd_readdir: errno %d", e)
+	}
+	got := map[string]uint64{}
+	for off, end := uint32(1000), 1000+le.Uint32(mem[100:]); off < end; {
+		nameLen := le.Uint32(mem[off+16:])
+		got[string(mem[off+24:off+24+nameLen])] = le.Uint64(mem[off+8:])
+		off += 24 + nameLen
+	}
+	if got["."] != dirIno || got["f"] != fileIno {
+		t.Errorf(`d_ino of "." %d and "f" %d; filestat says %d and %d`, got["."], got["f"], dirIno, fileIno)
+	}
+	if sysIDs := runtime.GOOS == "linux" || runtime.GOOS == "darwin" || runtime.GOOS == "windows"; sysIDs && (dirIno == 0 || fileIno == 0 || dirIno == fileIno) {
+		t.Errorf("inodes %d and %d: want two different, nonzero numbers", dirIno, fileIno)
+	}
+}
+
+func TestOpenDoesNotFollowWithoutTheFlag(t *testing.T) {
+	fx := newFixture(t, "/data")
+	if err := os.Symlink(filepath.Join("..", "outside.txt"), filepath.Join(fx.dirs[0], "up")); err != nil {
+		t.Skipf("cannot make symlinks here: %v", err)
+	}
+	p, n := fx.str(300, "up")
+	if e := fx.call("path_open", 3, 0, p, n, 0, 1<<1, 0, 0, 100); e != errnoLoop {
+		t.Errorf("path_open of a symlink without follow: errno %d, want ELOOP (the host open would follow it)", e)
+	}
+	if e := fx.call("path_open", 3, 1, p, n, 0, 1<<1, 0, 0, 100); e != errnoNotcapable {
+		t.Errorf("path_open of a symlink out, with follow: errno %d, want ENOTCAPABLE", e)
+	}
+	if e := fx.call("path_filestat_get", 3, 0, p, n, 200); e != errnoSuccess || fx.in.Memory()[216] != typeSymlink {
+		t.Errorf("path_filestat_get of the link itself: errno %d, type %d", e, fx.in.Memory()[216])
+	}
+}
+
+// TestSymlinkOwnTimes: path_filestat_set_times without follow sets the link's own times (Linux, built by Go)
+// or is ENOTSUP; it never changes what the link points to, as os.Root.Chtimes would.
+func TestSymlinkOwnTimes(t *testing.T) {
+	fx := newFixture(t, "/data")
+	fx.write("f", "f")
+	root := fx.dirs[0]
+	if err := os.Symlink("f", filepath.Join(root, "l")); err != nil {
+		t.Skipf("cannot make symlinks here: %v", err)
+	}
+	before, err := os.Stat(filepath.Join(root, "f"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const when = 1_000_000_000_000_000_000 // 2001-09-09, in ns
+	p, n := fx.str(300, "l")
+	e := fx.call("path_filestat_set_times", 3, 0, p, n, 0, when, fstMtim)
+	linux := runtime.GOOS == "linux" && rootHolds
+	switch {
+	case linux && e != errnoSuccess:
+		t.Errorf("errno %d, want success", e)
+	case !linux && e != errnoNotsup:
+		t.Errorf("errno %d, want ENOTSUP", e)
+	}
+	if after, err := os.Stat(filepath.Join(root, "f")); err != nil || !after.ModTime().Equal(before.ModTime()) {
+		t.Errorf("the link's target changed: mtime %v, was %v (%v)", after.ModTime(), before.ModTime(), err)
+	}
+	if st, err := os.Lstat(filepath.Join(root, "l")); linux && (err != nil || st.ModTime().UnixNano() != when) {
+		t.Errorf("the link's own mtime is %v, want %v (%v)", st.ModTime().UnixNano(), when, err)
+	}
+}
+
+// TestRaceCannotEscape plays the attacker resolve cannot stop alone: while the program uses a/..., another
+// goroutine keeps swapping the directory a for a symlink to the preopen's parent. A held root (rootHolds) must
+// never let the program read the parent's outside.txt or create anything in the parent.
+func TestRaceCannotEscape(t *testing.T) {
+	if !rootHolds {
+		t.Skip("this build does not hold the root (root_path.go): the race is a known gap")
+	}
+	fx := newFixture(t, "/data")
+	root := fx.dirs[0]
+	parent := filepath.Dir(root)
+	fx.write("a/outside.txt", "inside")
+	a, aDir, aLink := filepath.Join(root, "a"), filepath.Join(root, "a.dir"), filepath.Join(root, "a.link")
+	if err := os.Symlink("..", aLink); err != nil {
+		t.Skipf("cannot make symlinks here: %v", err)
+	}
+	stop, done := make(chan struct{}), make(chan int)
+	go func() {
+		swaps := 0
+		for {
+			select {
+			case <-stop:
+				os.Rename(a, aLink) // leave a as the directory again, whatever state the loop stopped in
+				os.Rename(aDir, a)
+				done <- swaps
+				return
+			default:
+			}
+			if os.Rename(a, aDir) == nil && os.Rename(aLink, a) == nil {
+				swaps++
+			}
+			os.Rename(a, aLink)
+			os.Rename(aDir, a)
+		}
+	}()
+	mem := fx.in.Memory()
+	le.PutUint32(mem[400:], 500)
+	le.PutUint32(mem[404:], 16)
+	opened := 0
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		p, n := fx.str(300, "a/outside.txt")
+		if fx.call("path_open", 3, 1, p, n, 0, 1<<1, 0, 0, 100) == errnoSuccess {
+			fd := uint64(le.Uint32(mem[100:]))
+			fx.call("fd_read", fd, 400, 1, 104)
+			if got := string(mem[500 : 500+le.Uint32(mem[104:])]); got != "inside" {
+				t.Fatalf("read %q through a/outside.txt: the program left the preopen", got)
+			}
+			fx.call("fd_close", fd)
+			opened++
+		}
+		p, n = fx.str(300, "a/made.txt")
+		if fx.call("path_open", 3, 1, p, n, 1, 1<<6, 0, 0, 100) == errnoSuccess {
+			fx.call("fd_close", uint64(le.Uint32(mem[100:])))
+		}
+		p, n = fx.str(300, "a/madedir")
+		fx.call("path_create_directory", 3, p, n)
+	}
+	close(stop)
+	swaps := <-done
+	for _, name := range []string{"made.txt", "madedir"} {
+		if _, err := os.Lstat(filepath.Join(parent, name)); err == nil {
+			t.Errorf("%s was created in the preopen's parent: the program left the preopen", name)
+		}
+	}
+	if swaps < 100 || opened < 100 {
+		t.Errorf("the race was not exercised: %d swaps, %d opens inside", swaps, opened)
+	}
+	t.Logf("%d swaps, %d opens inside", swaps, opened)
 }

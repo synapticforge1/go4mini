@@ -53,6 +53,7 @@ type Host struct {
 	start time.Time
 	funcs map[string]vm.HostFunc
 	fds   []*fdEntry // 0, 1, 2: the standard streams; then the preopens; then what the program opens
+	pres  []*preopen // every preopen, closed by Close whatever the program closed
 }
 
 var le = binary.LittleEndian
@@ -65,42 +66,53 @@ func New(cfg Config) (*Host, error) {
 		return nil, err
 	}
 	h := &Host{cfg: cfg, start: time.Now()}
-	h.fds = append([]*fdEntry{{r: cfg.Stdin}, {w: cfg.Stdout}, {w: cfg.Stderr}}, pre...)
+	h.fds = append([]*fdEntry{{r: cfg.Stdin, base: allRights}, {w: cfg.Stdout, base: allRights}, {w: cfg.Stderr, base: allRights}}, pre...)
+	for _, e := range pre {
+		h.pres = append(h.pres, e.pre)
+	}
 	h.funcs = map[string]vm.HostFunc{
-		"args_sizes_get":    func(in *vm.Instance, s []uint64) error { return h.sizes(in, s, h.cfg.Args) },
-		"args_get":          func(in *vm.Instance, s []uint64) error { return h.strings(in, s, h.cfg.Args) },
-		"environ_sizes_get": func(in *vm.Instance, s []uint64) error { return h.sizes(in, s, h.cfg.Env) },
-		"environ_get":       func(in *vm.Instance, s []uint64) error { return h.strings(in, s, h.cfg.Env) },
-		"clock_time_get":    h.clockTimeGet,
-		"clock_res_get":     h.clockResGet,
-		"fd_write":          h.fdWrite,
-		"fd_read":           h.fdRead,
-		"fd_close":          h.fdClose,
-		"fd_seek":           h.fdSeek,
-		"fd_fdstat_get":     h.fdFdstatGet,
-		"fd_tell": func(in *vm.Instance, s []uint64) error {
-			return h.seek(in, s, uint32(s[0]), 0, 1, uint64(uint32(s[1])))
-		},
-		"fd_pread":              func(in *vm.Instance, s []uint64) error { return h.positional(in, s, false) },
-		"fd_pwrite":             func(in *vm.Instance, s []uint64) error { return h.positional(in, s, true) },
-		"fd_prestat_get":        h.fdPrestatGet,
-		"fd_prestat_dir_name":   h.fdPrestatDirName,
-		"fd_filestat_get":       h.fdFilestatGet,
-		"fd_filestat_set_size":  h.fdFilestatSetSize,
-		"fd_sync":               h.fdSync,
-		"fd_datasync":           h.fdSync,
-		"fd_readdir":            h.fdReaddir,
-		"path_open":             h.pathOpen,
-		"path_filestat_get":     h.pathFilestatGet,
-		"path_create_directory": h.pathCreateDirectory,
-		"path_remove_directory": h.pathRemoveDirectory,
-		"path_unlink_file":      h.pathUnlinkFile,
-		"path_rename":           h.pathRename,
-		"path_readlink":         h.pathReadlink,
-		"proc_exit":             procExit,
-		"random_get":            randomGet,
-		"sched_yield":           ok,
-		"poll_oneoff":           h.pollOneoff,
+		"args_sizes_get":          func(in *vm.Instance, s []uint64) error { return h.sizes(in, s, h.cfg.Args) },
+		"args_get":                func(in *vm.Instance, s []uint64) error { return h.strings(in, s, h.cfg.Args) },
+		"environ_sizes_get":       func(in *vm.Instance, s []uint64) error { return h.sizes(in, s, h.cfg.Env) },
+		"environ_get":             func(in *vm.Instance, s []uint64) error { return h.strings(in, s, h.cfg.Env) },
+		"clock_time_get":          h.clockTimeGet,
+		"clock_res_get":           h.clockResGet,
+		"fd_write":                h.fdWrite,
+		"fd_read":                 h.fdRead,
+		"fd_close":                h.fdClose,
+		"fd_seek":                 h.fdSeek,
+		"fd_tell":                 h.fdTell,
+		"fd_fdstat_get":           h.fdFdstatGet,
+		"fd_pread":                func(in *vm.Instance, s []uint64) error { return h.positional(in, s, false) },
+		"fd_pwrite":               func(in *vm.Instance, s []uint64) error { return h.positional(in, s, true) },
+		"fd_prestat_get":          h.fdPrestatGet,
+		"fd_prestat_dir_name":     h.fdPrestatDirName,
+		"fd_fdstat_set_flags":     h.fdFdstatSetFlags,
+		"fd_fdstat_set_rights":    h.fdFdstatSetRights,
+		"fd_renumber":             h.fdRenumber,
+		"fd_advise":               h.fdAdvise,
+		"fd_allocate":             h.fdAllocate,
+		"fd_filestat_get":         h.fdFilestatGet,
+		"fd_filestat_set_size":    h.fdFilestatSetSize,
+		"fd_filestat_set_times":   h.fdFilestatSetTimes,
+		"fd_sync":                 func(in *vm.Instance, s []uint64) error { return h.fdSync(s, rightFdSync) },
+		"fd_datasync":             func(in *vm.Instance, s []uint64) error { return h.fdSync(s, rightFdDatasync) },
+		"fd_readdir":              h.fdReaddir,
+		"path_open":               h.pathOpen,
+		"path_filestat_get":       h.pathFilestatGet,
+		"path_filestat_set_times": h.pathFilestatSetTimes,
+		"path_create_directory":   h.pathCreateDirectory,
+		"path_remove_directory":   h.pathRemoveDirectory,
+		"path_unlink_file":        h.pathUnlinkFile,
+		"path_rename":             h.pathRename,
+		"path_readlink":           h.pathReadlink,
+		"path_link":               h.pathLink,
+		"path_symlink":            h.pathSymlink,
+		"sock_shutdown":           h.sockShutdown,
+		"proc_exit":               procExit,
+		"random_get":              randomGet,
+		"sched_yield":             ok,
+		"poll_oneoff":             h.pollOneoff,
 	}
 	return h, nil
 }
@@ -210,158 +222,6 @@ func (h *Host) clockResGet(in *vm.Instance, s []uint64) error {
 	return nil
 }
 
-// readWrite serves fd_read and fd_write: (fd, iovs, iovs_len, out).
-func (h *Host) readWrite(in *vm.Instance, s []uint64, write bool) error {
-	fd, iovs, n := uint32(s[0]), uint64(uint32(s[1])), uint64(uint32(s[2]))
-	out := uint64(uint32(s[3]))
-	e := h.entry(fd)
-	switch {
-	case e == nil:
-		s[0] = errnoBadf
-		return nil
-	case e.dir:
-		s[0] = errnoIsdir
-		return nil
-	case e.f == nil && (write && e.w == nil || !write && e.r == nil):
-		s[0] = errnoBadf
-		return nil
-	}
-	mem := in.Memory()
-	done := uint32(0)
-	for i := uint64(0); i < n; i++ {
-		iov, inMem := span(mem, iovs+i*8, 8)
-		if !inMem {
-			s[0] = errnoFault
-			return nil
-		}
-		b, inMem := span(mem, uint64(le.Uint32(iov)), uint64(le.Uint32(iov[4:])))
-		if !inMem {
-			s[0] = errnoFault
-			return nil
-		}
-		var k int
-		var err error
-		switch {
-		case e.f != nil && write:
-			k, err = e.f.Write(b)
-		case e.f != nil:
-			k, err = e.f.Read(b)
-		case write:
-			k, err = e.w.Write(b)
-		default:
-			k, err = e.r.Read(b)
-		}
-		done += uint32(k)
-		if err == io.EOF {
-			break // end of file: report what was read
-		}
-		if err != nil {
-			if done == 0 {
-				s[0] = errno(err)
-				return nil
-			}
-			break
-		}
-		if !write && k < len(b) {
-			break // a short read from a stream: report what was read
-		}
-	}
-	d, inMem := span(mem, out, 4)
-	if !inMem {
-		s[0] = errnoFault
-		return nil
-	}
-	le.PutUint32(d, done)
-	s[0] = errnoSuccess
-	return nil
-}
-
-func (h *Host) fdWrite(in *vm.Instance, s []uint64) error { return h.readWrite(in, s, true) }
-func (h *Host) fdRead(in *vm.Instance, s []uint64) error  { return h.readWrite(in, s, false) }
-
-// fdClose closes a file or directory fd. The standard streams are left to the embedder and report success.
-func (h *Host) fdClose(in *vm.Instance, s []uint64) error {
-	fd := uint32(s[0])
-	e := h.entry(fd)
-	switch {
-	case e == nil:
-		s[0] = errnoBadf
-	case fd <= 2:
-		s[0] = errnoSuccess
-	default:
-		h.fds[fd] = nil
-		s[0] = errnoSuccess
-		if e.f != nil {
-			s[0] = errno(e.f.Close())
-		}
-	}
-	return nil
-}
-
-// seek serves fd_seek(fd, offset, whence, out) and fd_tell(fd, out); whence is 0 set, 1 current, 2 end.
-func (h *Host) seek(in *vm.Instance, s []uint64, fd uint32, off int64, whence uint32, out uint64) error {
-	e := h.entry(fd)
-	switch {
-	case e == nil || e.dir:
-		s[0] = errnoBadf
-		return nil
-	case e.f == nil:
-		s[0] = errnoSpipe
-		return nil
-	case whence > 2:
-		s[0] = errnoInval
-		return nil
-	}
-	d, inMem := span(in.Memory(), out, 8)
-	if !inMem {
-		s[0] = errnoFault
-		return nil
-	}
-	pos, err := e.f.Seek(off, int(whence))
-	if err != nil {
-		s[0] = errnoInval
-		return nil
-	}
-	le.PutUint64(d, uint64(pos))
-	s[0] = errnoSuccess
-	return nil
-}
-
-func (h *Host) fdSeek(in *vm.Instance, s []uint64) error {
-	return h.seek(in, s, uint32(s[0]), int64(s[1]), uint32(s[2]), uint64(uint32(s[3])))
-}
-
-func (h *Host) fdFdstatGet(in *vm.Instance, s []uint64) error {
-	e := h.entry(uint32(s[0]))
-	if e == nil {
-		s[0] = errnoBadf
-		return nil
-	}
-	d, inMem := span(in.Memory(), uint64(uint32(s[1])), 24)
-	if !inMem {
-		s[0] = errnoFault
-		return nil
-	}
-	for i := range d {
-		d[i] = 0
-	}
-	switch {
-	case e.dir:
-		d[0] = typeDirectory
-		le.PutUint64(d[16:], allRights)
-	case e.f != nil:
-		d[0] = typeRegular
-		if e.appends {
-			d[2] = 1 // fdflags: append
-		}
-	default:
-		d[0] = typeCharDev
-	}
-	le.PutUint64(d[8:], allRights)
-	s[0] = errnoSuccess
-	return nil
-}
-
 func randomGet(in *vm.Instance, s []uint64) error {
 	b, inMem := span(in.Memory(), uint64(uint32(s[0])), uint64(uint32(s[1])))
 	if !inMem {
@@ -391,25 +251,28 @@ func (h *Host) pollOneoff(in *vm.Instance, s []uint64) error {
 		s[0] = errnoFault
 		return nil
 	}
-	// The shortest clock wait decides how long to sleep; fd subscriptions make it zero.
+	// File descriptors are always ready (reads and writes do not block here), so with any fd subscription
+	// nothing waits; otherwise the shortest clock timeout is slept. Only what is ready is reported: the fd
+	// subscriptions, and the clocks whose timeout has passed.
+	timeouts := make([]int64, n)
 	wait := int64(-1)
 	for i := uint64(0); i < n; i++ {
 		e := sub[i*48:]
-		switch e[8] {
-		case 0:
-			timeout := int64(le.Uint64(e[24:]))
-			if le.Uint16(e[40:])&1 != 0 { // absolute time
-				now, _ := h.now(le.Uint32(e[16:]))
-				timeout -= int64(now)
-			}
-			if timeout < 0 {
-				timeout = 0
-			}
-			if wait < 0 || timeout < wait {
-				wait = timeout
-			}
-		default:
+		if e[8] != 0 {
 			wait = 0
+			continue
+		}
+		timeout := int64(le.Uint64(e[24:]))
+		if le.Uint16(e[40:])&1 != 0 { // absolute time
+			now, _ := h.now(le.Uint32(e[16:]))
+			timeout -= int64(now)
+		}
+		if timeout < 0 {
+			timeout = 0
+		}
+		timeouts[i] = timeout
+		if wait < 0 || timeout < wait {
+			wait = timeout
 		}
 	}
 	if wait > 0 {
@@ -418,48 +281,21 @@ func (h *Host) pollOneoff(in *vm.Instance, s []uint64) error {
 	k := uint64(0)
 	for i := uint64(0); i < n; i++ {
 		e := sub[i*48:]
+		if e[8] == 0 && timeouts[i] > wait {
+			continue // a clock that has not run out
+		}
 		d := ev[k*32 : k*32+32]
 		for j := range d {
 			d[j] = 0
 		}
 		copy(d[0:8], e[0:8]) // userdata
 		d[10] = e[8]         // event type
+		if e[8] != 0 && h.entry(le.Uint32(e[16:])) == nil {
+			le.PutUint16(d[8:], errnoBadf)
+		}
 		k++
 	}
 	le.PutUint32(cnt, uint32(k))
 	s[0] = errnoSuccess
-	return nil
-}
-
-// positional serves fd_pread and fd_pwrite: (fd, iovs, iovs_len, offset, out). It seeks to the offset, reads or
-// writes, and seeks back; the VM runs one thread, so nothing sees the position move. (*os.File).ReadAt and
-// WriteAt would cost TinyGo about 6 KB (cmem/vm.md).
-func (h *Host) positional(in *vm.Instance, s []uint64, write bool) error {
-	e := h.entry(uint32(s[0]))
-	switch {
-	case e == nil:
-		s[0] = errnoBadf
-		return nil
-	case e.dir:
-		s[0] = errnoIsdir
-		return nil
-	case e.f == nil:
-		s[0] = errnoSpipe
-		return nil
-	}
-	cur, err := e.f.Seek(0, io.SeekCurrent)
-	if err == nil {
-		_, err = e.f.Seek(int64(s[3]), io.SeekStart)
-	}
-	if err != nil {
-		s[0] = errnoInval
-		return nil
-	}
-	rw := []uint64{s[0], s[1], s[2], s[4]}
-	h.readWrite(in, rw, write)
-	if _, err := e.f.Seek(cur, io.SeekStart); err != nil && rw[0] == errnoSuccess {
-		rw[0] = errnoIO
-	}
-	s[0] = rw[0]
 	return nil
 }

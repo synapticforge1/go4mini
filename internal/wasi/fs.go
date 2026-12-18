@@ -45,9 +45,6 @@ const (
 	typeSymlink   = 7
 )
 
-// allRights is every preview 1 right; go4mini does not narrow rights, it checks the open mode instead.
-const allRights = 1<<29 - 1
-
 // An fdEntry is one open file descriptor. Stdio entries use r and w; a regular file uses f; a directory keeps
 // only its place (no host handle, so the host can still remove it, which Windows refuses for an open handle).
 type fdEntry struct {
@@ -55,42 +52,58 @@ type fdEntry struct {
 	w       io.Writer
 	f       *os.File
 	dir     bool
-	root    string   // the host directory of the preopen this entry lives under
-	rel     []string // its components below root (for a directory: where relative paths start)
+	pre     *preopen // the preopen this entry lives under
+	rel     []string // its components below the preopen (for a directory: where relative paths start)
 	guest   string   // a preopen's guest name; "" for anything else
-	appends bool
+	base    uint64   // rights (rights.go)
+	inh     uint64   // rights a path_open under this directory may pass on
+	flags   uint16   // fdflags
 	listing []dirent // fd_readdir's snapshot, taken when a listing starts at cookie 0
 }
 
 type dirent struct {
 	name string
 	typ  byte
+	ino  uint64
 }
 
-// openDirs checks each Dir and makes the preopen table entries for them, in order, from fd 3.
+// openDirs checks each Dir, holds it open, and makes the preopen table entries for them, in order, from fd 3.
 func openDirs(dirs []Dir) ([]*fdEntry, error) {
 	var out []*fdEntry
 	for _, d := range dirs {
 		st, err := os.Stat(d.Host)
+		if err == nil && !st.IsDir() {
+			err = errors.New(d.Host + ": not a directory")
+		}
+		var r rootFS
+		if err == nil {
+			r, err = openRoot(d.Host)
+		}
 		if err != nil {
+			for _, e := range out {
+				e.pre.r.Close()
+			}
 			return nil, err
 		}
-		if !st.IsDir() {
-			return nil, errors.New(d.Host + ": not a directory")
-		}
-		out = append(out, &fdEntry{dir: true, root: d.Host, guest: d.Guest})
+		out = append(out, &fdEntry{dir: true, pre: &preopen{r: r}, guest: d.Guest, base: dirRights, inh: dirRights | fileRights})
 	}
 	return out, nil
 }
 
-// Close closes every file the program left open.
+// Close closes every file the program left open, and the preopened directories.
 func (h *Host) Close() {
 	for i, e := range h.fds {
 		if e != nil && e.f != nil {
 			e.f.Close()
+		}
+		if i > 2 {
 			h.fds[i] = nil
 		}
 	}
+	for _, p := range h.pres {
+		p.r.Close()
+	}
+	h.pres = nil
 }
 
 func (h *Host) entry(fd uint32) *fdEntry {
@@ -122,6 +135,8 @@ func errno(err error) uint64 {
 		return errnoExist
 	case errors.Is(err, fs.ErrPermission):
 		return errnoAcces
+	case errors.Is(err, errors.ErrUnsupported):
+		return errnoNotsup
 	}
 	return errnoIO
 }
@@ -134,61 +149,46 @@ func splitPath(p string) []string {
 	return strings.Split(p, "/")
 }
 
-// hostPath joins a preopen's host directory and components that resolve has already checked. It does not use
-// path/filepath, which costs TinyGo about 3 KB (cmem/vm.md).
-func hostPath(root string, rel []string) string {
-	p := root
-	for _, c := range rel {
-		if !os.IsPathSeparator(p[len(p)-1]) {
-			p += string(os.PathSeparator)
-		}
-		p += c
-	}
-	return p
+// isAbs reports a path no guest may give: absolute for WASI or for the host.
+func isAbs(p string) bool {
+	return strings.HasPrefix(p, "/") || filepath.IsAbs(p) || filepath.VolumeName(p) != ""
 }
 
-// readDir lists at most n entries of a directory (all when n < 0), the full list in byte order. It is not
-// os.ReadDir, whose sort package costs TinyGo about 6 KB (cmem/vm.md).
-func readDir(name string, n int) ([]fs.DirEntry, error) {
-	f, err := os.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	list, err := f.ReadDir(n)
-	f.Close()
-	if err == io.EOF {
-		err = nil
-	}
-	for i := 1; i < len(list); i++ {
-		for j := i; j > 0 && list[j].Name() < list[j-1].Name(); j-- {
-			list[j], list[j-1] = list[j-1], list[j]
-		}
-	}
-	return list, err
+// A target is where resolve leads: the preopen, the name under it (relName of rel), and whether the guest's
+// path ended in a slash (then it names a directory, or something still to be made one).
+type target struct {
+	pre     *preopen
+	name    string
+	rel     []string
+	dirOnly bool
 }
 
-// resolve turns a guest path relative to the directory fd into a host path that stays under that fd's preopen.
-// Every intermediate component that is a symlink is followed inside the root (an absolute target, or one that
-// climbs above the root, is refused with ENOTCAPABLE); the last component is followed only when follow is set.
-// The check and the later use are separate host calls: a host process that swaps a directory for a symlink in
-// between is not defended against (cmem/vm.md, known gaps).
-func (h *Host) resolve(fd uint32, path string, follow bool) (string, []string, uint64) {
+// resolve turns a guest path relative to the directory fd into a name under that fd's preopen, after checking
+// that the fd holds right. Every intermediate component that is a symlink is followed below the fd (an
+// absolute target, or a ".." that climbs above the fd, is refused with ENOTCAPABLE); the last component is
+// followed only when follow is set or the path ends in a slash. The name then goes to the preopen's rootFS,
+// which keeps it inside the root even if the tree changes after this check (root.go).
+func (h *Host) resolve(fd uint32, path string, follow bool, right uint64) (target, uint64) {
 	base := h.entry(fd)
-	if base == nil {
-		return "", nil, errnoBadf
+	switch {
+	case base == nil:
+		return target{}, errnoBadf
+	case !base.dir:
+		return target{}, errnoNotdir
+	case !base.has(right):
+		return target{}, errnoNotcapable
+	case path == "":
+		return target{}, errnoNoent
+	case strings.ContainsRune(path, 0):
+		return target{}, errnoInval
+	case isAbs(path):
+		return target{}, errnoNotcapable
 	}
-	if !base.dir {
-		return "", nil, errnoNotdir
-	}
-	if path == "" {
-		return "", nil, errnoNoent
-	}
-	if strings.HasPrefix(path, "/") || strings.ContainsRune(path, 0) || filepath.IsAbs(path) || filepath.VolumeName(path) != "" {
-		return "", nil, errnoNotcapable
-	}
+	r := base.pre.r
 	stack := append([]string(nil), base.rel...)
+	floor := len(base.rel) // ".." may not climb above the directory fd, as in cap-std
 	queue := splitPath(path)
-	trailingSlash := strings.HasSuffix(path, "/")
+	dirOnly := strings.HasSuffix(path, "/")
 	hops := 0
 	for len(queue) > 0 {
 		c := queue[0]
@@ -197,37 +197,43 @@ func (h *Host) resolve(fd uint32, path string, follow bool) (string, []string, u
 		case "", ".":
 			continue
 		case "..":
-			if len(stack) == 0 {
-				return "", nil, errnoNotcapable
+			if len(stack) == floor {
+				return target{}, errnoNotcapable
 			}
 			stack = stack[:len(stack)-1]
 			continue
 		}
 		if runtime.GOOS == "windows" && strings.ContainsAny(c, `:*?"<>|`) {
-			return "", nil, errnoNoent // not a name Windows can hold; ':' would name a data stream
+			return target{}, errnoNoent // not a name Windows can hold; ':' would name a data stream
 		}
 		last := len(queue) == 0
-		if !last || follow || trailingSlash {
-			host := hostPath(base.root, append(stack, c))
-			if st, err := os.Lstat(host); err == nil && st.Mode()&fs.ModeSymlink != 0 {
+		if !last || follow || dirOnly {
+			name := relName(append(stack, c))
+			if st, err := r.Lstat(name); err == nil && st.Mode()&fs.ModeSymlink != 0 {
 				hops++
 				if hops > 40 {
-					return "", nil, errnoLoop
+					return target{}, errnoLoop
 				}
-				target, err := os.Readlink(host)
+				link, err := r.Readlink(name)
 				if err != nil {
-					return "", nil, errno(err)
+					return target{}, errno(err)
 				}
-				if strings.HasPrefix(target, "/") || filepath.IsAbs(target) || filepath.VolumeName(target) != "" {
-					return "", nil, errnoNotcapable
+				if isAbs(link) {
+					return target{}, errnoNotcapable
 				}
-				queue = append(splitPath(target), queue...)
+				queue = append(splitPath(link), queue...)
 				continue
 			}
 		}
 		stack = append(stack, c)
 	}
-	return hostPath(base.root, stack), stack, errnoSuccess
+	t := target{pre: base.pre, name: relName(stack), rel: stack, dirOnly: dirOnly}
+	if dirOnly {
+		if st, err := r.Lstat(t.name); err == nil && !st.IsDir() {
+			return target{}, errnoNotdir
+		}
+	}
+	return t, errnoSuccess
 }
 
 func (h *Host) guestPath(in *vm.Instance, p, n uint64) (string, bool) {
@@ -249,90 +255,51 @@ func fileType(m fs.FileMode) byte {
 	return typeUnknown
 }
 
-// putFilestat writes a 64-byte filestat. Inode and device are not portable and are left 0; the three times are
-// the modification time, the one every host reports.
-func putFilestat(d []byte, st fs.FileInfo) {
-	for i := range d {
-		d[i] = 0
-	}
-	d[16] = fileType(st.Mode())
-	le.PutUint64(d[24:], 1)
-	le.PutUint64(d[32:], uint64(st.Size()))
-	t := uint64(st.ModTime().UnixNano())
-	le.PutUint64(d[40:], t)
-	le.PutUint64(d[48:], t)
-	le.PutUint64(d[56:], t)
-}
-
-func (h *Host) fdPrestatGet(in *vm.Instance, s []uint64) error {
-	e := h.entry(uint32(s[0]))
-	if e == nil || e.guest == "" {
-		s[0] = errnoBadf
-		return nil
-	}
-	d, ok := span(in.Memory(), uint64(uint32(s[1])), 8)
-	if !ok {
-		s[0] = errnoFault
-		return nil
-	}
-	le.PutUint32(d, 0) // tag: directory
-	le.PutUint32(d[4:], uint32(len(e.guest)))
-	s[0] = errnoSuccess
-	return nil
-}
-
-func (h *Host) fdPrestatDirName(in *vm.Instance, s []uint64) error {
-	e := h.entry(uint32(s[0]))
-	if e == nil || e.guest == "" {
-		s[0] = errnoBadf
-		return nil
-	}
-	n := uint64(uint32(s[2]))
-	if n < uint64(len(e.guest)) {
-		s[0] = errnoNametoolong
-		return nil
-	}
-	d, ok := span(in.Memory(), uint64(uint32(s[1])), uint64(len(e.guest)))
-	if !ok {
-		s[0] = errnoFault
-		return nil
-	}
-	copy(d, e.guest)
-	s[0] = errnoSuccess
-	return nil
-}
-
 // pathOpen: path_open(fd, dirflags, path, path_len, oflags, rights_base, rights_inheriting, fdflags, fd_out).
+// The new fd gets the rights asked for, narrowed to the directory's inheriting rights and to its own type.
 func (h *Host) pathOpen(in *vm.Instance, s []uint64) error {
 	fd, follow := uint32(s[0]), uint32(s[1])&1 != 0
 	path, ok := h.guestPath(in, uint64(uint32(s[2])), uint64(uint32(s[3])))
-	oflags, rights, fdflags, out := uint32(s[4]), s[5], uint32(s[7]), uint64(uint32(s[8]))
+	oflags, asked, inh, out := uint32(s[4]), s[5], s[6], uint64(uint32(s[8]))
 	outB, ok2 := span(in.Memory(), out, 4)
 	if !ok || !ok2 {
 		s[0] = errnoFault
 		return nil
 	}
-	host, rel, e := h.resolve(fd, path, follow)
+	creat, directory, excl, trunc := oflags&1 != 0, oflags&2 != 0, oflags&4 != 0, oflags&8 != 0
+	need := uint64(rightPathOpen)
+	if creat {
+		need |= rightPathCreateFile
+	}
+	if trunc {
+		need |= rightPathFilestatSetSize
+	}
+	t, e := h.resolve(fd, path, follow, need)
 	if e != errnoSuccess {
 		s[0] = e
 		return nil
 	}
-	creat, directory, excl, trunc := oflags&1 != 0, oflags&2 != 0, oflags&4 != 0, oflags&8 != 0
-	st, statErr := os.Stat(host)
+	parent := h.entry(fd)
+	directory = directory || t.dirOnly
+	// Without follow the last component is not resolved: if it is a symlink, open refuses it (O_NOFOLLOW), so
+	// the host's open, which would follow it, never sees it.
+	st, statErr := t.pre.r.Lstat(t.name)
+	if statErr == nil && st.Mode()&fs.ModeSymlink != 0 {
+		s[0] = errnoLoop
+		return nil
+	}
 	if statErr == nil && creat && excl {
 		s[0] = errnoExist
 		return nil
 	}
 	if statErr == nil && st.IsDir() {
-		if trunc {
+		if trunc || asked&rightFdWrite != 0 { // a directory cannot be opened to write
 			s[0] = errnoIsdir
 			return nil
 		}
-		if rights&(1<<6) != 0 && !directory { // opened to write: a directory cannot be
-			s[0] = errnoIsdir
-			return nil
-		}
-		le.PutUint32(outB, h.add(&fdEntry{dir: true, root: h.entry(fd).root, rel: rel}))
+		ne := &fdEntry{dir: true, pre: t.pre, rel: t.rel, base: asked & parent.inh & dirRights, inh: inh & parent.inh,
+			flags: uint16(s[7])}
+		le.PutUint32(outB, h.add(ne))
 		s[0] = errnoSuccess
 		return nil
 	}
@@ -348,7 +315,8 @@ func (h *Host) pathOpen(in *vm.Instance, s []uint64) error {
 		s[0] = errno(statErr)
 		return nil
 	}
-	read, write := rights&(1<<1) != 0, rights&(1<<6) != 0 || trunc
+	base := asked & parent.inh & fileRights
+	read, write := base&rightFdRead != 0, base&rightFdWrite != 0 || trunc
 	flags := os.O_RDONLY
 	switch {
 	case read && write:
@@ -368,85 +336,14 @@ func (h *Host) pathOpen(in *vm.Instance, s []uint64) error {
 	if trunc {
 		flags |= os.O_TRUNC
 	}
-	appends := fdflags&1 != 0
-	if appends {
-		flags |= os.O_APPEND
-	}
-	f, err := os.OpenFile(host, flags, 0o666)
+	f, err := t.pre.r.OpenFile(t.name, flags, 0o666)
 	if err != nil {
 		s[0] = errno(err)
 		return nil
 	}
-	le.PutUint32(outB, h.add(&fdEntry{f: f, root: h.entry(fd).root, rel: rel, appends: appends}))
+	ne := &fdEntry{f: f, pre: t.pre, rel: t.rel, base: base, inh: inh & parent.inh, flags: uint16(s[7])}
+	le.PutUint32(outB, h.add(ne))
 	s[0] = errnoSuccess
-	return nil
-}
-
-func (h *Host) fileFd(fd uint32) (*fdEntry, uint64) {
-	e := h.entry(fd)
-	switch {
-	case e == nil:
-		return nil, errnoBadf
-	case e.dir:
-		return nil, errnoIsdir
-	case e.f == nil:
-		return nil, errnoBadf
-	}
-	return e, errnoSuccess
-}
-
-func (h *Host) fdFilestatGet(in *vm.Instance, s []uint64) error {
-	e := h.entry(uint32(s[0]))
-	d, ok := span(in.Memory(), uint64(uint32(s[1])), 64)
-	switch {
-	case e == nil:
-		s[0] = errnoBadf
-		return nil
-	case !ok:
-		s[0] = errnoFault
-		return nil
-	}
-	var st fs.FileInfo
-	var err error
-	switch {
-	case e.f != nil:
-		st, err = e.f.Stat()
-	case e.dir:
-		st, err = os.Stat(hostPath(e.root, e.rel))
-	default: // standard streams
-		for i := range d {
-			d[i] = 0
-		}
-		d[16] = typeCharDev
-		s[0] = errnoSuccess
-		return nil
-	}
-	if err != nil {
-		s[0] = errno(err)
-		return nil
-	}
-	putFilestat(d, st)
-	s[0] = errnoSuccess
-	return nil
-}
-
-func (h *Host) fdFilestatSetSize(in *vm.Instance, s []uint64) error {
-	e, en := h.fileFd(uint32(s[0]))
-	if e == nil {
-		s[0] = en
-		return nil
-	}
-	s[0] = errno(e.f.Truncate(int64(s[1])))
-	return nil
-}
-
-func (h *Host) fdSync(in *vm.Instance, s []uint64) error {
-	e, en := h.fileFd(uint32(s[0]))
-	if e == nil {
-		s[0] = en
-		return nil
-	}
-	s[0] = errno(e.f.Sync())
 	return nil
 }
 
@@ -457,25 +354,41 @@ func (h *Host) pathFilestatGet(in *vm.Instance, s []uint64) error {
 		s[0] = errnoFault
 		return nil
 	}
-	follow := uint32(s[1])&1 != 0
-	host, _, e := h.resolve(uint32(s[0]), path, follow)
+	// With follow, resolve has already followed the last component, so Lstat describes what it leads to.
+	t, e := h.resolve(uint32(s[0]), path, uint32(s[1])&1 != 0, rightPathFilestatGet)
 	if e != errnoSuccess {
 		s[0] = e
 		return nil
 	}
-	var st fs.FileInfo
-	var err error
-	if follow {
-		st, err = os.Stat(host)
-	} else {
-		st, err = os.Lstat(host)
-	}
-	if err != nil {
-		s[0] = errno(err)
+	s[0] = errno(statPath(d, t.pre.r, t.name))
+	return nil
+}
+
+// pathFilestatSetTimes: path_filestat_set_times(fd, flags, path, path_len, atim, mtim, fstflags).
+func (h *Host) pathFilestatSetTimes(in *vm.Instance, s []uint64) error {
+	path, ok := h.guestPath(in, uint64(uint32(s[2])), uint64(uint32(s[3])))
+	if !ok {
+		s[0] = errnoFault
 		return nil
 	}
-	putFilestat(d, st)
-	s[0] = errnoSuccess
+	follow := uint32(s[1])&1 != 0
+	t, e := h.resolve(uint32(s[0]), path, follow, rightPathFilestatSetTime)
+	if e != errnoSuccess {
+		s[0] = e
+		return nil
+	}
+	a, m, e := times(s[4], s[5], uint32(s[6]))
+	if e != errnoSuccess {
+		s[0] = e
+		return nil
+	}
+	if !follow && !t.dirOnly {
+		if st, err := t.pre.r.Lstat(t.name); err == nil && st.Mode()&fs.ModeSymlink != 0 {
+			s[0] = errno(lchtimes(t, a, m)) // Chtimes would follow it
+			return nil
+		}
+	}
+	s[0] = errno(t.pre.r.Chtimes(t.name, a, m))
 	return nil
 }
 
@@ -485,13 +398,19 @@ func (h *Host) pathCreateDirectory(in *vm.Instance, s []uint64) error {
 		s[0] = errnoFault
 		return nil
 	}
-	host, _, e := h.resolve(uint32(s[0]), path, false)
+	t, e := h.resolve(uint32(s[0]), path, false, rightPathCreateDirectory)
 	if e != errnoSuccess {
 		s[0] = e
 		return nil
 	}
-	s[0] = errno(os.Mkdir(host, 0o777))
+	s[0] = errno(t.pre.r.Mkdir(t.name, 0o777))
 	return nil
+}
+
+// isEmptyDir reports whether name is a directory with nothing in it.
+func isEmptyDir(r rootFS, name string) bool {
+	list, err := readDir(r, name, 1)
+	return err == nil && len(list) == 0
 }
 
 func (h *Host) pathRemoveDirectory(in *vm.Instance, s []uint64) error {
@@ -500,16 +419,16 @@ func (h *Host) pathRemoveDirectory(in *vm.Instance, s []uint64) error {
 		s[0] = errnoFault
 		return nil
 	}
-	host, rel, e := h.resolve(uint32(s[0]), path, false)
+	t, e := h.resolve(uint32(s[0]), path, false, rightPathRemoveDirectory)
 	if e != errnoSuccess {
 		s[0] = e
 		return nil
 	}
-	if len(rel) == 0 {
+	if len(t.rel) == 0 {
 		s[0] = errnoPerm // the preopen itself stays
 		return nil
 	}
-	st, err := os.Lstat(host)
+	st, err := t.pre.r.Lstat(t.name)
 	if err != nil {
 		s[0] = errno(err)
 		return nil
@@ -518,11 +437,11 @@ func (h *Host) pathRemoveDirectory(in *vm.Instance, s []uint64) error {
 		s[0] = errnoNotdir
 		return nil
 	}
-	if list, err := readDir(host, 1); err == nil && len(list) > 0 {
+	if !isEmptyDir(t.pre.r, t.name) {
 		s[0] = errnoNotempty
 		return nil
 	}
-	s[0] = errno(os.Remove(host))
+	s[0] = errno(t.pre.r.Remove(t.name))
 	return nil
 }
 
@@ -532,12 +451,12 @@ func (h *Host) pathUnlinkFile(in *vm.Instance, s []uint64) error {
 		s[0] = errnoFault
 		return nil
 	}
-	host, _, e := h.resolve(uint32(s[0]), path, false)
+	t, e := h.resolve(uint32(s[0]), path, false, rightPathUnlinkFile)
 	if e != errnoSuccess {
 		s[0] = e
 		return nil
 	}
-	st, err := os.Lstat(host)
+	st, err := t.pre.r.Lstat(t.name)
 	if err != nil {
 		s[0] = errno(err)
 		return nil
@@ -546,10 +465,13 @@ func (h *Host) pathUnlinkFile(in *vm.Instance, s []uint64) error {
 		s[0] = errnoIsdir
 		return nil
 	}
-	s[0] = errno(os.Remove(host))
+	s[0] = errno(t.pre.r.Remove(t.name))
 	return nil
 }
 
+// pathRename: path_rename(fd, old_path, old_len, new_fd, new_path, new_len), with POSIX's outcomes on every
+// host: a directory may replace an empty directory (Windows would refuse; go4mini removes it first), not a
+// full one (ENOTEMPTY) nor a file (ENOTDIR); a file may replace a file, not a directory (EISDIR).
 func (h *Host) pathRename(in *vm.Instance, s []uint64) error {
 	from, ok1 := h.guestPath(in, uint64(uint32(s[1])), uint64(uint32(s[2])))
 	to, ok2 := h.guestPath(in, uint64(uint32(s[4])), uint64(uint32(s[5])))
@@ -557,28 +479,137 @@ func (h *Host) pathRename(in *vm.Instance, s []uint64) error {
 		s[0] = errnoFault
 		return nil
 	}
-	src, srel, e := h.resolve(uint32(s[0]), from, false)
-	if e == errnoSuccess && len(srel) == 0 {
+	src, e := h.resolve(uint32(s[0]), from, false, rightPathRenameSource)
+	if e == errnoSuccess && len(src.rel) == 0 {
 		e = errnoPerm
 	}
 	if e != errnoSuccess {
 		s[0] = e
 		return nil
 	}
-	dst, drel, e := h.resolve(uint32(s[3]), to, false)
-	if e == errnoSuccess && len(drel) == 0 {
+	dst, e := h.resolve(uint32(s[3]), to, false, rightPathRenameTarget)
+	if e == errnoSuccess && len(dst.rel) == 0 {
 		e = errnoPerm
 	}
 	if e != errnoSuccess {
 		s[0] = e
 		return nil
 	}
-	if h.entry(uint32(s[0])).root != h.entry(uint32(s[3])).root {
+	if src.pre != dst.pre {
 		s[0] = errnoXdev
 		return nil
 	}
-	s[0] = errno(os.Rename(src, dst))
+	r := src.pre.r
+	sst, err := r.Lstat(src.name)
+	if err != nil {
+		s[0] = errno(err)
+		return nil
+	}
+	if src.name == dst.name {
+		s[0] = errnoSuccess
+		return nil
+	}
+	if dst.dirOnly && !sst.IsDir() {
+		s[0] = errnoNotdir
+		return nil
+	}
+	if dstat, err := r.Lstat(dst.name); err == nil {
+		switch {
+		case sst.IsDir() && !dstat.IsDir():
+			s[0] = errnoNotdir
+			return nil
+		case !sst.IsDir() && dstat.IsDir():
+			s[0] = errnoIsdir
+			return nil
+		case sst.IsDir():
+			if !isEmptyDir(r, dst.name) {
+				s[0] = errnoNotempty
+				return nil
+			}
+			if err := r.Remove(dst.name); err != nil {
+				s[0] = errno(err)
+				return nil
+			}
+		}
+	}
+	s[0] = errno(r.Rename(src.name, dst.name))
 	return nil
+}
+
+// pathLink: path_link(old_fd, old_flags, old_path, old_len, new_fd, new_path, new_len) makes a hard link.
+func (h *Host) pathLink(in *vm.Instance, s []uint64) error {
+	from, ok1 := h.guestPath(in, uint64(uint32(s[2])), uint64(uint32(s[3])))
+	to, ok2 := h.guestPath(in, uint64(uint32(s[5])), uint64(uint32(s[6])))
+	if !ok1 || !ok2 {
+		s[0] = errnoFault
+		return nil
+	}
+	src, e := h.resolve(uint32(s[0]), from, uint32(s[1])&1 != 0, rightPathLinkSource)
+	if e != errnoSuccess {
+		s[0] = e
+		return nil
+	}
+	dst, e := h.resolve(uint32(s[4]), to, false, rightPathLinkTarget)
+	if e != errnoSuccess {
+		s[0] = e
+		return nil
+	}
+	if src.pre != dst.pre {
+		s[0] = errnoXdev
+		return nil
+	}
+	r := src.pre.r
+	sst, err := r.Lstat(src.name)
+	switch {
+	case err != nil:
+		s[0] = errno(err)
+	case sst.IsDir():
+		s[0] = errnoPerm
+	case exists(r, dst.name):
+		s[0] = errnoExist
+	case dst.dirOnly:
+		s[0] = errnoNoent
+	default:
+		s[0] = errno(r.Link(src.name, dst.name))
+	}
+	return nil
+}
+
+// pathSymlink: path_symlink(old_path, old_len, fd, new_path, new_len). The link's text is the guest's: an
+// absolute one is refused (it could only ever lead outside).
+func (h *Host) pathSymlink(in *vm.Instance, s []uint64) error {
+	link, ok1 := h.guestPath(in, uint64(uint32(s[0])), uint64(uint32(s[1])))
+	to, ok2 := h.guestPath(in, uint64(uint32(s[3])), uint64(uint32(s[4])))
+	if !ok1 || !ok2 {
+		s[0] = errnoFault
+		return nil
+	}
+	switch {
+	case link == "" || strings.ContainsRune(link, 0):
+		s[0] = errnoInval
+		return nil
+	case isAbs(link):
+		s[0] = errnoPerm
+		return nil
+	}
+	dst, e := h.resolve(uint32(s[2]), to, false, rightPathSymlink)
+	switch {
+	case e != errnoSuccess:
+		s[0] = e
+	case exists(dst.pre.r, dst.name):
+		s[0] = errnoExist
+	case dst.dirOnly:
+		s[0] = errnoNoent
+	default:
+		s[0] = errno(dst.pre.r.Symlink(link, dst.name))
+	}
+	return nil
+}
+
+// exists reports whether name is there, a dangling symlink included.
+func exists(r rootFS, name string) bool {
+	_, err := r.Lstat(name)
+	return err == nil
 }
 
 func (h *Host) pathReadlink(in *vm.Instance, s []uint64) error {
@@ -589,63 +620,17 @@ func (h *Host) pathReadlink(in *vm.Instance, s []uint64) error {
 		s[0] = errnoFault
 		return nil
 	}
-	host, _, e := h.resolve(uint32(s[0]), path, false)
+	t, e := h.resolve(uint32(s[0]), path, false, rightPathReadlink)
 	if e != errnoSuccess {
 		s[0] = e
 		return nil
 	}
-	target, err := os.Readlink(host)
+	link, err := t.pre.r.Readlink(t.name)
 	if err != nil {
 		s[0] = errno(err)
 		return nil
 	}
-	le.PutUint32(out, uint32(copy(buf, filepath.ToSlash(target))))
-	s[0] = errnoSuccess
-	return nil
-}
-
-// fdReaddir: fd_readdir(fd, buf, buf_len, cookie, bufused). The cookie is the index of the next entry in a
-// snapshot taken when a listing starts at cookie 0; "." and ".." come first, as other runtimes report them, then
-// the names in byte order.
-// An entry that does not fit is cut at the end of the buffer: the caller sees bufused == buf_len and asks again.
-func (h *Host) fdReaddir(in *vm.Instance, s []uint64) error {
-	e := h.entry(uint32(s[0]))
-	buf, ok := span(in.Memory(), uint64(uint32(s[1])), uint64(uint32(s[2])))
-	used, ok2 := span(in.Memory(), uint64(uint32(s[4])), 4)
-	switch {
-	case e == nil:
-		s[0] = errnoBadf
-		return nil
-	case !e.dir:
-		s[0] = errnoNotdir
-		return nil
-	case !ok || !ok2:
-		s[0] = errnoFault
-		return nil
-	}
-	cookie := s[3]
-	if cookie == 0 || e.listing == nil {
-		list, err := readDir(hostPath(e.root, e.rel), -1)
-		if err != nil {
-			s[0] = errno(err)
-			return nil
-		}
-		e.listing = []dirent{{".", typeDirectory}, {"..", typeDirectory}}
-		for _, d := range list {
-			e.listing = append(e.listing, dirent{d.Name(), fileType(d.Type())})
-		}
-	}
-	n := 0
-	for i := cookie; i < uint64(len(e.listing)) && n < len(buf); i++ {
-		d := e.listing[i]
-		rec := make([]byte, 24+len(d.name))
-		le.PutUint64(rec, i+1) // d_next
-		le.PutUint32(rec[16:], uint32(len(d.name)))
-		rec[20] = d.typ
-		copy(rec[24:], d.name)
-		n += copy(buf[n:], rec)
-	}
-	le.PutUint32(used, uint32(n))
+	le.PutUint32(out, uint32(copy(buf, filepath.ToSlash(link))))
 	s[0] = errnoSuccess
 	return nil
 }
