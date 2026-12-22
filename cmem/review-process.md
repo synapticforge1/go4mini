@@ -27,7 +27,7 @@ fetched test suites: test input, not reviewed code.
 
 Each a dated claim; the current values are testing.md's baselines, later the release entry's "Platforms verified".
 
-- The gate, `bun scripts/gate.ts` (testing.md): unit (4 VM, 14 WASI, 13 CLI tests), compat (8 TinyGo programs
+- The gate, `bun scripts/gate.ts` (testing.md): unit (3 wasm, 4 VM, 14 WASI, 13 CLI tests), compat (8 TinyGo programs
   and 1 files program equal to native Go), wasi-testsuite (72 of 72 on linux-x64, 71 on win-x64: the one listed
   in `tests/wasi-testsuite-expect.txt`), the size ceilings (`tests/size-ceiling.txt`), the scripts' tests.
 - The surface: `api-surface.txt`, checked both ways by `cmd/go4mini/surface_test.go` (release.md).
@@ -37,7 +37,8 @@ Each a dated claim; the current values are testing.md's baselines, later the rel
 
 The worst silent case, for the basic and hardening classes: **a module that runs to completion with exit 0 and
 a WRONG result**, or **a WASI guest that reaches outside its preopens with exit 0** (that one is security).
-Next: an invalid module accepted (the VM has no full validator yet: O-73, a known gap, not a finding).
+Next: an invalid or malformed module accepted. Since O-93 (2026-12-21) the validator runs before the compiler,
+so this is a finding (until then it was a known gap); the spec testsuite becomes a gate with O-74.
 
 ## 4. Support matrix and platform notes
 

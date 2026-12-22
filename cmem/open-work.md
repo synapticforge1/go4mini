@@ -124,7 +124,9 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 ## Verification (verification.md; DD-23 to DD-35; added 2026-12-21)
 
 - **O-93** (with O-73; verification.md V-1) Validator from scratch (DD-25), as a pass over the decoded module
-  before `compile.go`; `compile.go` is then treated as untrusted.
+  before `compile.go`; `compile.go` is then treated as untrusted. Built 2026-12-21 (vm.md): every invalid and
+  malformed spec module refused, +32.7 KB to the wasip1 VM. Closes when the size ceilings are moved on win-x64
+  and linux-x64 (owner's go on the cost) and the whole gate passes there.
 - **O-94** (with O-73; V-2) Check the lowered form: after `compile.go`, re-check branch targets, stack heights
   and slot types against the module. Gate-only unless the owner says otherwise (DD-20).
 - **O-95** (with O-22; V-3) Obligation records in the IR verifier; a `-m`-style report of proved / residual

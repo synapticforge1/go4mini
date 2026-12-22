@@ -43,5 +43,5 @@ one step, by the first word of its name (`--list` names them): for checking one 
   in for O-81 until the compiler exists.
 - Never put a `.go` file under `out/`: it is gitignored but inside the module, and `go vet ./...` compiles it.
 - Every new test is inverted once (break the code on purpose, watch it fail for the right reason).
-- Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM, 14 WASI and 13 CLI tests; compat 8
+- Build outputs go to `out/` (gitignored). Baselines (2026-12-21): unit 3 wasm (the validator and decoder, O-93), 4 VM, 14 WASI and 13 CLI tests; compat 8
   subtests, 1 files subtest and 72 wasi-testsuite subtests (TestWASITestsuite); scripts 23 tests.

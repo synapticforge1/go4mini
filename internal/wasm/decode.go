@@ -6,6 +6,7 @@ package wasm
 import (
 	"errors"
 	"strconv"
+	"unicode/utf8"
 )
 
 // Reader reads the binary format's primitives from a byte slice. Every read checks its bounds and records the
@@ -119,8 +120,9 @@ func (r *Reader) signed(bits uint) int64 {
 		v |= int64(b&0x7F) << shift
 		shift += 7
 		if b&0x80 == 0 {
-			if i == maxBytes-1 && bits < 64 {
-				// The unused high bits of the last byte must be a sign extension.
+			if i == maxBytes-1 {
+				// The unused high bits of the last byte must be a sign extension (for 64 bits too: the tenth
+				// byte carries bit 63 only).
 				used := bits - (maxBytes-1)*7
 				rest := int8(b<<1) >> (used)
 				if rest != 0 && rest != -1 {
@@ -154,10 +156,14 @@ func (r *Reader) U64LE() uint64 {
 	return lo | hi<<32
 }
 
-// Name reads a length-prefixed UTF-8 name.
+// Name reads a length-prefixed UTF-8 name; malformed UTF-8 is an error.
 func (r *Reader) Name() string {
 	n := r.U32()
-	return string(r.Bytes(int(n)))
+	b := r.Bytes(int(n))
+	if !utf8.Valid(b) {
+		r.fail("malformed UTF-8 encoding")
+	}
+	return string(b)
 }
 
 func (r *Reader) valType() ValType {
@@ -223,7 +229,7 @@ func (r *Reader) constExpr() ConstExpr {
 	case 0x23, 0xD2:
 		e.Value = uint64(r.U32())
 	case 0xD0:
-		r.valType()
+		e.Value = uint64(r.valType()) // the reference type, for the validator
 	default:
 		r.fail("unsupported constant expression opcode 0x" + strconv.FormatUint(uint64(e.Op), 16))
 	}
@@ -293,7 +299,9 @@ func order(id byte) int {
 
 func (m *Module) section(id byte, r *Reader) error {
 	switch id {
-	case 0: // custom: ignored
+	case 0: // custom: its name must be well formed; its contents are ignored
+		r.Name()
+		r.Pos = len(r.B)
 	case 1:
 		n := r.U32()
 		for i := uint32(0); i < n && r.Err() == nil; i++ {
@@ -472,6 +480,10 @@ func (r *Reader) elem() Elem {
 		case 0xD2:
 			e.Funcs = append(e.Funcs, int64(c.Value))
 		case 0xD0:
+			// Funcs keeps no types, so a null of the wrong reference type is refused here, not in Validate.
+			if ValType(c.Value) != e.Type {
+				r.fail("type mismatch in element expression")
+			}
 			e.Funcs = append(e.Funcs, -1)
 		default:
 			r.fail("unsupported element expression")

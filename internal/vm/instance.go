@@ -66,8 +66,12 @@ type Instance struct {
 // Memory returns the instance's linear memory (nil when it has none). The slice is replaced on growth.
 func (in *Instance) Memory() []byte { return in.mem }
 
-// Instantiate compiles and instantiates a module, resolving its function imports, then runs its start function.
+// Instantiate validates, compiles and instantiates a module, resolving its function imports, then runs its start
+// function. Validation comes first, so the compiler only ever sees a valid module (O-93).
 func Instantiate(m *wasm.Module, res Resolver, lim Limits) (*Instance, error) {
+	if err := wasm.Validate(m); err != nil {
+		return nil, err
+	}
 	if lim.MaxMemoryPages == 0 || lim.MaxMemoryPages > 65536 {
 		lim.MaxMemoryPages = 65536
 	}
