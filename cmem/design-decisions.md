@@ -149,6 +149,16 @@ Dependencies without contracts (owner, 2026-12-21); the four layers are in verif
   it is proved like any other contract once written). In the main module the note asks for an inline
   `//go4mini:` contract; a dependency's source cannot be edited, so there it names an external contract file
   (DD-32).
+- **DD-35 · 2026-12-21** 🔒 **`-strict` checks exactly what the build emits; a whole module is proved by a
+  separate command** (owner: "I agree"). The functions `-strict` checks are the ones dead-code elimination (O-23)
+  keeps, the same conservative set (interfaces, func values, `reflect.MethodByName`), so a passing `-strict`
+  build means every emitted function is proved; no second reachability analysis that could drift. Code never
+  reached cannot run and is not emitted, so it neither fails the build nor gets a note. When the code built is a
+  library, its entry points are its exported API, plus its tests under `go4mini test -strict`. Scope follows the
+  code: a function becomes checked in the first build that reaches it (DD-29). A separate command (working name
+  `go4mini prove <pattern>`) proves every function of a module, with its exported API as entry points: for an
+  author before publishing, or to vet a dependency; same notes (DD-34); run on demand, never a build failure.
+  The O-95 report counts unreached functions as "not reached, not checked".
 
 ## 🗓️ OWNER: questions still open
 

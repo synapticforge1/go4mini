@@ -121,14 +121,14 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-82** Platforms: the six workspace IDs; `platforms.md` matrix; `win-x64` first (the dev machine).
 - **O-83** Benchmarks: start time, throughput, memory against `gc` and TinyGo; measured, never assumed.
 
-## Verification (verification.md; DD-23 to DD-33; added 2026-12-21)
+## Verification (verification.md; DD-23 to DD-35; added 2026-12-21)
 
 - **O-93** (with O-73; verification.md V-1) Validator from scratch (DD-25), as a pass over the decoded module
   before `compile.go`; `compile.go` is then treated as untrusted.
 - **O-94** (with O-73; V-2) Check the lowered form: after `compile.go`, re-check branch targets, stack heights
   and slot types against the module. Gate-only unless the owner says otherwise (DD-20).
 - **O-95** (with O-22; V-3) Obligation records in the IR verifier; a `-m`-style report of proved / residual
-  counts.
+  counts, and unreached functions counted as "not reached, not checked" (DD-35).
 - **O-96** (with O-22, O-24; V-4) The region checker (DD-24); plus a gate mode that poisons freed arenas.
 - **O-97** (V-5) A trusted-base note, like Rattle's THREAT_MODEL.md; feeds O-63. It will list layer 4's
   assumed contracts once G7 is discussed.
@@ -144,6 +144,10 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-102** (with O-99; DD-33) Contract inference: untrusted, kernel-checked; used at call sites (DD-31) and as
   a tool that drafts contract files for O-100 and O-101; supplies contracts to `-strict=<pattern>` for modules
   that have none (DD-34).
+- **O-103** (with O-23, O-99, O-102; DD-35) `-strict`'s scope is the set O-23 emits; a library's entry points
+  are its exported API and tests. Gate: a function added to the output is checked, one dropped is not.
+- **O-104** (with O-103; DD-35) `go4mini prove <pattern>` (working name): proves every function of a module from
+  its exported API, with DD-34's notes; on demand, never a build failure. A surface change (release.md).
 
 ## Workspace items
 
