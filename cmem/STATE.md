@@ -1,6 +1,6 @@
 # STATE: go4mini
 
-Updated: 2026-12-21, verification.md (the Rattle study) recorded: DD-23 to DD-25, G1 to G5, O-93 to O-99
+Updated: 2026-12-21, G1 to G5 answered (DD-26 to DD-30); G6 opened
 
 ## Version
 - Released: nothing
@@ -15,7 +15,7 @@ Updated: 2026-12-21, verification.md (the Rattle study) recorded: DD-23 to DD-25
   whole command 371,506 (files cost the VM 60 KB, hardening 27 KB more; vm.md). Speed not measured.
 - The gate is local, one command: `bun scripts/gate.ts` (testing.md). CI only publishes (release.md):
   bump.ts → release.ts (pushes main) → CI tags, makes the page, reads the Go proxy back.
-- Decisions DD-01 to DD-25 decided (design-decisions.md); reuse plan in reuse-audit.md.
+- Decisions DD-01 to DD-30 decided (design-decisions.md); reuse plan in reuse-audit.md.
 - Verification design (verification.md, from a study of Rattle): contracts in comments, compiler-made
   certificates, a region checker in the compiler, a validator from scratch. Items O-93 to O-99; nothing built.
 - CLI: `wasm run [--env, --dir, --max-memory-pages, --max-call-depth]`, `inspect`, `version`, `help` (api-surface.txt).
@@ -35,7 +35,7 @@ Updated: 2026-12-21, verification.md (the Rattle study) recorded: DD-23 to DD-25
 5. O-02 / O-03: the gap corpus; then O-20 / O-21, the start of go4mini's own compiler.
 
 ## Waiting on owner
-- G1 to G5 (design-decisions.md § OWNER): the contract and proof questions; they block O-99 only.
+- G6 (design-decisions.md § OWNER): may `-strict` reach modules other than the main one? Blocks nothing.
 ## Read next
 - vm.md: the VM as built
 - testing.md: the gate

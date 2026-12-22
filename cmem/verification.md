@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-21. From a claude.ai session with the owner (2026-12-20 to 21). Nothing here is built.
 Read before O-22, O-24, O-73 or O-74, or any work on contracts. Decisions marked 🔒 were made by the owner in that
-session; the G items are open owner questions.
+session; G1 to G5 were answered on 2026-12-21 (DD-26 to DD-30), and they amend the proposed design below.
 
 ## Handoff: done 2026-12-21
 
@@ -56,18 +56,39 @@ func at(s []int, i int) int { return s[i] }
 - **Size:** the kernel is in the compiler, not the VM; each discharged check is a bounds or nil check removed from
   the output, so proofs serve DD-20.
 
-## Open owner questions
+## Owner questions G1 to G5: answered 2026-12-21 (DD-26 to DD-30)
 
-- **G1** An obligation not proved: keep Go's runtime panic check and warn (proposed default), or fail the build
-  under `-strict`? Should contracts ever fail a build that `gc` accepts?
-- **G2** Arithmetic: specs over unbounded integers with an explicit no-overflow goal wherever code arithmetic
-  feeds a contract (proposed), or machine integers as bitvectors (much harder to certify)? Is wraparound itself
-  (hashes, checksums) ever the thing to prove?
-- **G3** Quantifiers: v1 quantifier-free; v2 a bounded `forall(i, lo, hi, expr)`, which still parses as Go. Is
-  anything needed early that requires them?
-- **G4** Certificates: recompute every build (proposed; nothing cached to trust), or a sidecar cache for speed?
-- **G5** Directive prefix: `//go4mini:` (matches `//go:`), or near Gobra's `//@` (ETH Zurich's Go verifier,
-  prior art to read, not copy)?
+Settled in a Claude Code session; the decision text is in `design-decisions.md`. The reasons:
+
+- **G1 → DD-26** Removing checks is what proofs buy (DD-20), so "warn and continue" is unsafe on its own: if
+  `at(s, i)` drops its bounds check on the strength of `requires i < len(s)` and one caller cannot prove it, the
+  read goes out of bounds, which `gc` never allows. Of three ways out (prove at every call site; check the
+  `requires` at unproved calls; never trust contracts), the first keeps `gc`'s behaviour exactly and still saves
+  size; go4mini compiles the whole program (O-23), so every call site is known or counted as unproved. Runtime
+  contract checks were refused because they can panic where `gc` would not.
+- **G2 → DD-27** Go defines overflow, so the code model must be exact for wrapping code; a linear term per
+  operation does that without bitvectors. Plain integers in contracts make an overflow surface as an unproved
+  `ensures` (`result == a + b`), where Go's meaning would let it pass silently. Farkas certificates refute only
+  over the rationals (`2x = 1` has a rational solution), so integer goals need the cut and the case split.
+- **G3 → DD-28** The size payoff (bounds and nil checks) needs only facts like `i < len(s)`.
+- **G4 → DD-29** The search is the slow part and the check is cheap, so caching certificates, re-checked each
+  build, gives speed without trusting anything cached.
+- **G5 → DD-30** Gobra's `//@` was read as prior art; its semantics differ, so matching its prefix gains
+  nothing, and `//go4mini:` is a real Go directive.
+- **G6** (open) whether `-strict` may reach other modules; see `design-decisions.md`.
+
+## Published modules: Go and TinyGo ignore contracts (checked 2026-12-21)
+
+A module with `//go4mini:` contracts is ordinary Go to other toolchains (DD-23). Go 1.27.4 (darwin/arm64): `gofmt`
+and `go vet` clean, builds and runs, `go doc` hides the directives. TinyGo 0.45 by source: its compiler collects
+only `//go:` and `//export ` comments (`compiler/symbol.go`); not run, as TinyGo is on the Windows machine.
+They see no proofs and no warnings and keep Go's checks; behaviour is unchanged (DD-26).
+
+- **A proof holds in go4mini's model only.** go4mini's layout is 64-bit `gc`'s (O-30), so `int` is 64 bits in
+  proofs. On 32-bit targets (TinyGo on microcontrollers, Go on `386` or `arm`) a proved fact about `int`, such as
+  "no overflow", may not hold; the code still runs as Go. Contracts on sized types carry over.
+- **Anything go4mini-only stays behind build constraints**: files tagged for go4mini's own GOOS/GOARCH pair
+  (O-20), which Go and TinyGo skip. Contracts themselves need none.
 
 ## New work (V-1 to V-7 are O-93 to O-99 in open-work.md)
 
@@ -80,4 +101,4 @@ func at(s []int, i int) int { return s[i] }
 - **V-5** A trusted-base note, like Rattle's THREAT_MODEL.md; feeds O-63.
 - **V-6** (with DD-12) Self-build fixpoint: once go4mini builds the VM, two successive self-builds must match
   byte for byte. O-75's cross-run is the differential form of the same check.
-- **V-7** The proof kernel and contract parser (after G1 to G5 are answered).
+- **V-7** The proof kernel and contract parser (G1 to G5 answered: DD-26 to DD-30).

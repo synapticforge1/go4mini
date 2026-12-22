@@ -92,16 +92,37 @@ design and reasons are in verification.md.
 - **DD-25 · 2026-12-21** 🔒 **The wasm validator is written from scratch** from the spec's validation algorithm,
   independent of `internal/vm/compile.go` and of any other runtime's validator (no port, no adoption). Item O-93.
 
+G1 to G5, answered by the owner in a Claude Code session (2026-12-21); the reasons are in verification.md.
+
+- **DD-26 · 2026-12-21** 🔒 **A contract is trusted only where it is proved** (G1; owner: "I agree with a").
+  A callee drops a check on the strength of its `requires` only if every call site proves it; calls whose
+  callers cannot be pinned down (interfaces, func values, `reflect.Call`) count as unproved, and the callee
+  keeps Go's check. No runtime contract checks: behaviour equals `gc`. Implicit obligations (bounds, nil,
+  divide, shift) that are not proved keep Go's check silently and are counted in the O-95 report. An explicit
+  contract not proved, or disproved by a counterexample, is a warning by default and an error under `-strict`;
+  warnings and `-strict` cover the main module only ("warning by default, own module only"). Contracts never
+  fail a build that `gc` accepts unless `-strict` is given. Extending `-strict` to other modules is G6.
+- **DD-27 · 2026-12-21** 🔒 **Integers: plain in contracts, exact wraparound in code** (G2; owner: "I agree
+  with all four"). (1) Arithmetic in a contract is over unbounded integers; a conversion such as `uint32(x)`
+  means mod 2^32, so wraparound is stated explicitly. (2) Code add, subtract and multiply by a constant are
+  modelled exactly as linear arithmetic with one integer per operation (`r = a + b − k·2^32`, `k ∈ {0, 1}`);
+  other operations give only their type's range and simple facts. Overflow shows up where a contract needs it;
+  no separate no-overflow goal. (3) Certificates have three step types: Farkas leaf, gcd-and-round-down cut,
+  case split. (4) Floats are not modelled in v1: their obligations stay unproved and keep Go's check.
+  Revisited when floats are integrated (owner).
+- **DD-28 · 2026-12-21** 🔒 **No quantifiers in v1** (G3; owner: "I agree for present work"). A bounded
+  `forall(i, lo, hi, expr)` parses as Go and is kept for later; revisited when a contract needs it.
+- **DD-29 · 2026-12-21** 🔒 **Certificates are recomputed each build; a cache may hold certificates, never
+  verdicts** (G4; owner agreed). The kernel re-checks every certificate on every build, cached or not, so
+  nothing cached is trusted. Start without a cache; add it only when a build is measured to be slow.
+- **DD-30 · 2026-12-21** 🔒 **The directive prefix is `//go4mini:`** (G5; owner: "I agree with //go4mini"). It
+  is a Go directive (`//name:`, no space), kept out of godoc since Go 1.19; `//@` would show in docs.
+
 ## 🗓️ OWNER: questions still open
 
-New ones are added here as they come up (for example the trust model, O-63). G1 to G5 come from verification.md
-(2026-12-21), with the proposed answers there; they block O-99 (the proof kernel and contract parser).
+New ones are added here as they come up (for example the trust model, O-63).
 
-- **G1** 🗓️ An obligation not proved: keep Go's runtime panic check and warn (proposed), or fail the build under
-  `-strict`? Should contracts ever fail a build that `gc` accepts?
-- **G2** 🗓️ Arithmetic: specs over unbounded integers with an explicit no-overflow goal (proposed), or machine
-  integers as bitvectors? Is wraparound itself (hashes, checksums) ever the thing to prove?
-- **G3** 🗓️ Quantifiers: v1 quantifier-free, v2 a bounded `forall(i, lo, hi, expr)`. Is anything needed early
-  that requires them?
-- **G4** 🗓️ Certificates: recompute every build (proposed; nothing cached to trust), or a sidecar cache?
-- **G5** 🗓️ Directive prefix: `//go4mini:` (matches `//go:`), or near Gobra's `//@`?
+- **G6** 🗓️ (2026-12-21, from DD-26) Should `-strict` reach modules other than the main one? Proposed form, after
+  `-gcflags=pattern=…`: `-strict=./...` the default, `-strict=example.com/lib/...` or `-strict=all` to add
+  others. Only a dependency's own explicit contracts would be added; the main module's calls into it are
+  already covered. Not decided; does not block O-99.
