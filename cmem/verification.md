@@ -101,6 +101,13 @@ assurance, so the question is how much can be proved without the dependency's au
 4. **Code with nothing to reason about** (assembly, cgo, `go:linkname`, much of `unsafe`, `reflect`, host
    calls): a contract can only be assumed. A future discussion (G7).
 
+## What `-strict` covers: the emitted code (DD-35, owner, 2026-12-21)
+
+Code that is never reached cannot run and is not emitted (O-23), so proving it adds neither safety nor bytes,
+and a dependency's unused, unprovable function would fail a build over code nobody calls. `-strict` therefore
+checks the set O-23 emits, not a second reachability analysis that could miss something emitted. Proving a
+whole module answers another question (is it sound for any caller?) and is a separate, on-demand command.
+
 ## Published modules: Go and TinyGo ignore contracts (checked 2026-12-21)
 
 A module with `//go4mini:` contracts is ordinary Go to other toolchains (DD-23). Go 1.27.4 (darwin/arm64): `gofmt`

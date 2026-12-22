@@ -1,6 +1,6 @@
 # STATE: go4mini
 
-Updated: 2026-12-21, G6 decided (DD-34: `-strict` reaches other modules, with inference); G7 open
+Updated: 2026-12-21, DD-35: `-strict` checks what the build emits; `go4mini prove` for a whole module
 
 ## Version
 - Released: nothing
@@ -15,7 +15,7 @@ Updated: 2026-12-21, G6 decided (DD-34: `-strict` reaches other modules, with in
   whole command 371,506 (files cost the VM 60 KB, hardening 27 KB more; vm.md). Speed not measured.
 - The gate is local, one command: `bun scripts/gate.ts` (testing.md). CI only publishes (release.md):
   bump.ts → release.ts (pushes main) → CI tags, makes the page, reads the Go proxy back.
-- Decisions DD-01 to DD-34 decided (design-decisions.md); reuse plan in reuse-audit.md.
+- Decisions DD-01 to DD-35 decided (design-decisions.md); reuse plan in reuse-audit.md.
 - Verification design (verification.md, from a study of Rattle): contracts in comments, compiler-made
   certificates, a region checker in the compiler, a validator from scratch. Items O-93 to O-99; nothing built.
 - CLI: `wasm run [--env, --dir, --max-memory-pages, --max-call-depth]`, `inspect`, `version`, `help` (api-surface.txt).
