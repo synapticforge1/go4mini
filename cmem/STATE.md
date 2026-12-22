@@ -1,6 +1,6 @@
 # STATE: go4mini
 
-Updated: 2026-12-21, O-93 the validator on `feat/o93-validator`; size ceiling = worst platform (owner)
+Updated: 2026-12-21, portability (owner): caches on the drive via `scripts/usbenv.ts`; nothing left on the host
 
 ## Version
 - Released: nothing
@@ -13,6 +13,8 @@ Updated: 2026-12-21, O-93 the validator on `feat/o93-validator`; size ceiling = 
   and a files program, give native Go's stdout, exit code (and file tree); wasi-testsuite 72/72 on Linux.
 - Size (win-x64): the command 365,568 bytes built by TinyGo, 2,394,112 by Go; as wasip1 the VM alone 344,483, the
   whole command 371,506 (files cost the VM 60 KB, hardening 27 KB more; vm.md). Speed not measured.
+- 🔒 Nothing of the project stays on the host (working-rules § Portability): run `go` and `tinygo` through
+  `bun scripts/usbenv.ts`; the gate does so itself.
 - The gate is local, one command: `bun scripts/gate.ts` (testing.md). CI only publishes (release.md):
   bump.ts → release.ts (pushes main) → CI tags, makes the page, reads the Go proxy back.
 - Decisions DD-01 to DD-35 decided (design-decisions.md); reuse plan in reuse-audit.md.

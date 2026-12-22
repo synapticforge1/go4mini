@@ -65,11 +65,27 @@ They are linked, not copied: `working-rules.md`, `tooling-rules.md` (rules 1 to 
 - One subject per file, summary and last-verified date on top; open and closed never share a file.
 - The root `CLAUDE.md` is untracked and points at `STATE.md` and `INDEX.md` only.
 
+## Portability (🔒 owner, 2026-12-21)
+
+- 🔒 "All of this projects information shall not remain on the machine the usb is plugged into. It shall remain
+  on the usb and portable at all times." Everything the project keeps lives in the repository on the drive.
+- **Caches on the drive:** the gate gives every spawned step `scripts/usbenv.ts`'s environment: Go's build and
+  module caches and TinyGo's cache under `out/_cache`, `out/_gopath`, `out/_home` (gitignored; `_` keeps their
+  `.go` files out of `./...`). Run `go` and `tinygo` by hand the same way: `bun scripts/usbenv.ts go test ...`.
+  Never a bare `go` or `tinygo` command: it fills the host's caches.
+- **Temporary files** cannot live on the drive while tests run (platforms.md, exFAT note): `usbenv.ts` makes a
+  fresh host folder per process and removes it on exit, failure included. Nothing stays behind.
+- **Claude's own scratch files** go under `out/` on the drive, not the session scratchpad on the host; a file
+  that must be on the host for a moment is deleted in the same command.
+- **Outside the project's reach** (Claude Code's transcripts under the host user's `.claude/projects`, the
+  editor's workspace state, git's global configuration): what to do with them is the owner's; the session
+  that finds new ones lists them for the owner.
+
 ## Privacy (🔒 owner; workspace `working-rules.md` § Records)
 
 - No secrets and no personal information in anything committed: no tokens, no email addresses, no machine
   names, no machine-specific paths (a user profile, the project drive, scoop or AppData). Use repo-relative
-  paths, env vars or placeholders (`<repo-root>`, `<scratchpad>`). Real paths go in the gitignored `cmem/local/`.
+  paths, env vars or placeholders (`<repo-root>`, `<scratch>`). Real paths go in the gitignored `cmem/local/`.
 - The one exception: the maintainer contact as the git commit address (and one place in `cmem/` if wanted).
 - Scan before committing memory: `git grep -I -n -i -E '[A-Za-z]:[\\/]+(Programs|Users|scoop|tools)[\\/]|/[a-z]/(Programs|Users)/'`,
   and again with `-a` once binaries are committed.

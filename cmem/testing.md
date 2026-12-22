@@ -44,6 +44,11 @@ one step, by the first word of its name (`--list` names them): for checking one 
   purpose: `--update` on that platform (linux-x64 in WSL), committed with the reason. When the gate says this
   platform's line differs from its build, record it. It stands in for O-81 until the compiler exists.
 - Never put a `.go` file under `out/`: it is gitignored but inside the module, and `go vet ./...` compiles it.
+  The caches under `out/_cache`, `_gopath`, `_home` hold `.go` files and are skipped because of the `_`.
+- Every spawned step runs with `scripts/usbenv.ts`'s environment (working-rules § Portability): caches on the
+  drive, temporary files in a host folder removed when the gate exits. Checked 2026-12-21 on mac-arm64: after a
+  whole gate run the host's Go and TinyGo caches had nothing new and no temporary folder was left.
+  By hand: `bun scripts/usbenv.ts go test ./internal/wasm -count=1`.
 - Every new test is inverted once (break the code on purpose, watch it fail for the right reason).
 - Build outputs go to `out/` (gitignored). Baselines (2026-12-21): unit 3 wasm (the validator and decoder, O-93), 4 VM, 14 WASI and 13 CLI tests; compat 8
   subtests, 1 files subtest and 72 wasi-testsuite subtests (TestWASITestsuite); scripts 23 tests.
