@@ -36,6 +36,7 @@ Updated: 2026-12-21, G6 decided (DD-34: `-strict` reaches other modules, with in
 
 ## Waiting on owner
 - G7: how to handle code go4mini cannot reason about (assembly, cgo, unsafe); a future discussion.
+
 ## Read next
 - vm.md: the VM as built
 - testing.md: the gate
