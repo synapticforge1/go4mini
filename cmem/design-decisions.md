@@ -101,7 +101,7 @@ G1 to G5, answered by the owner in a Claude Code session (2026-12-21); the reaso
   divide, shift) that are not proved keep Go's check silently and are counted in the O-95 report. An explicit
   contract not proved, or disproved by a counterexample, is a warning by default and an error under `-strict`;
   warnings and `-strict` cover the main module only ("warning by default, own module only"). Contracts never
-  fail a build that `gc` accepts unless `-strict` is given. Extending `-strict` to other modules is G6.
+  fail a build that `gc` accepts unless `-strict` is given. Extending `-strict` to other modules is DD-34.
 - **DD-27 · 2026-12-21** 🔒 **Integers: plain in contracts, exact wraparound in code** (G2; owner: "I agree
   with all four"). (1) Arithmetic in a contract is over unbounded integers; a conversion such as `uint32(x)`
   means mod 2^32, so wraparound is stated explicitly. (2) Code add, subtract and multiply by a constant are
@@ -134,16 +134,26 @@ Dependencies without contracts (owner, 2026-12-21); the four layers are in verif
   be an available tool"). The compiler infers simple contracts from a function's body; inference is untrusted
   and each inferred fact passes the kernel as a certificate. It serves DD-32's goals: it drafts external and
   standard-library contracts, and strengthens DD-31 at call sites. Item O-102.
+- **DD-34 · 2026-12-21** 🔒 **`-strict` can reach other modules, paired with inference where they have no
+  contracts** (G6; owner: "the -strict option can reach other modules and will need to be paired with the
+  inference tool if there is no contract"). Form, after `-gcflags=pattern=…`: `-strict=./...` the default (the
+  main module, DD-26), `-strict=example.com/lib/...` or `-strict=all` to add others. A named module is checked
+  against its own contracts, else the user's external ones (DD-32), else contracts inferred for it (DD-33).
+  An inferred contract holds for its own body by construction, so what inference adds under `-strict` is
+  (owner agreed by extending it): (1) its inferred `requires`, the condition under which the function cannot
+  panic, must be proved at the main module's call sites; (2) that module's implicit obligations that neither
+  proof nor inference covers become errors, where DD-26 keeps them silent. Items O-99, O-102.
+  Each item left unproved comes with a note to the user (owner: "a note to the user will need to be provided
+  describing the need for an inline contract"): where it is, which obligation, and the contract that would
+  prove it, with the fact the search was missing offered as a suggested `requires` or `invariant` (untrusted;
+  it is proved like any other contract once written). In the main module the note asks for an inline
+  `//go4mini:` contract; a dependency's source cannot be edited, so there it names an external contract file
+  (DD-32).
 
 ## 🗓️ OWNER: questions still open
 
 New ones are added here as they come up (for example the trust model, O-63).
 
-- **G6** 🗓️ (2026-12-21, from DD-26) Should `-strict` reach modules other than the main one? Proposed form, after
-  `-gcflags=pattern=…`: `-strict=./...` the default, `-strict=example.com/lib/...` or `-strict=all` to add
-  others. Only a dependency's own explicit contracts would be added; the main module's calls into it are
-  already covered. With DD-32, a pattern would also check the user's external contracts for that module.
-  Not decided; does not block O-99.
 - **G7** 🗓️ (2026-12-21, layer 4; owner: "a future discussion") Code go4mini cannot reason about: assembly,
   cgo (O-55), `go:linkname`, much of `unsafe`, `reflect`, host calls. A contract there can only be assumed. Raised
   so far: mark each assumption explicitly and list it in the trusted-base note (O-97); testing (fuzzing, O-75's

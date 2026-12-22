@@ -142,7 +142,8 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-101** (with O-100; DD-32) Standard-library contracts shipped with go4mini, proved against the Go version
   DD-17 targets; the most-used packages first, chosen from the O-02 corpus.
 - **O-102** (with O-99; DD-33) Contract inference: untrusted, kernel-checked; used at call sites (DD-31) and as
-  a tool that drafts contract files for O-100 and O-101.
+  a tool that drafts contract files for O-100 and O-101; supplies contracts to `-strict=<pattern>` for modules
+  that have none (DD-34).
 
 ## Workspace items
 
