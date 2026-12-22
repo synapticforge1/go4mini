@@ -5,7 +5,7 @@ Updated: 2026-12-21, verification.md (the Rattle study) recorded: DD-23 to DD-25
 ## Version
 - Released: nothing
 - `main` pushed to GitHub with O-92 (2026-12-17); O-47's release.yml run 50198850745 was green (checks only)
-- Working branch: `docs/verification-handoff` (one commit, not merged or pushed; waits on the owner)
+- Working branch: `main` (`docs/verification-handoff` merged and pushed with the owner's go, 2026-12-21)
 
 ## Now
 - The VM exists (vm.md): wasm decoder, compiler to a flat form, explicit-stack interpreter, WASI preview 1
@@ -36,8 +36,6 @@ Updated: 2026-12-21, verification.md (the Rattle study) recorded: DD-23 to DD-25
 
 ## Waiting on owner
 - G1 to G5 (design-decisions.md § OWNER): the contract and proof questions; they block O-99 only.
-- Merging `docs/verification-handoff` to `main`, and pushing.
-
 ## Read next
 - vm.md: the VM as built
 - testing.md: the gate
