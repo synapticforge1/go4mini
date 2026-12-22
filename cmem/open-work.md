@@ -121,7 +121,7 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-82** Platforms: the six workspace IDs; `platforms.md` matrix; `win-x64` first (the dev machine).
 - **O-83** Benchmarks: start time, throughput, memory against `gc` and TinyGo; measured, never assumed.
 
-## Verification (verification.md; DD-23 to DD-25; added 2026-12-21)
+## Verification (verification.md; DD-23 to DD-33; added 2026-12-21)
 
 - **O-93** (with O-73; verification.md V-1) Validator from scratch (DD-25), as a pass over the decoded module
   before `compile.go`; `compile.go` is then treated as untrusted.
@@ -130,12 +130,19 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-95** (with O-22; V-3) Obligation records in the IR verifier; a `-m`-style report of proved / residual
   counts.
 - **O-96** (with O-22, O-24; V-4) The region checker (DD-24); plus a gate mode that poisons freed arenas.
-- **O-97** (V-5) A trusted-base note, like Rattle's THREAT_MODEL.md; feeds O-63.
+- **O-97** (V-5) A trusted-base note, like Rattle's THREAT_MODEL.md; feeds O-63. It will list layer 4's
+  assumed contracts once G7 is discussed.
 - **O-98** (with DD-12, O-46; V-6) Self-build fixpoint: once go4mini builds the VM, two successive self-builds
   must match byte for byte. O-75's cross-run is the differential form of the same check.
 - **O-99** (V-7) The proof kernel and contract parser, as decided in DD-26 to DD-30: `//go4mini:` directives,
   plain-integer contracts, exact wraparound in code, certificates of Farkas leaves, cuts and case splits.
   Floats are left out of v1 and revisited when floats are integrated.
+- **O-100** (with O-99; DD-32) External contract files: contracts for another module's functions, kept in the
+  user's module, pinned to its version and `go.sum` hash, proved against its source; re-proved on upgrade.
+- **O-101** (with O-100; DD-32) Standard-library contracts shipped with go4mini, proved against the Go version
+  DD-17 targets; the most-used packages first, chosen from the O-02 corpus.
+- **O-102** (with O-99; DD-33) Contract inference: untrusted, kernel-checked; used at call sites (DD-31) and as
+  a tool that drafts contract files for O-100 and O-101.
 
 ## Workspace items
 

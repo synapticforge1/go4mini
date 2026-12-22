@@ -118,6 +118,23 @@ G1 to G5, answered by the owner in a Claude Code session (2026-12-21); the reaso
 - **DD-30 · 2026-12-21** 🔒 **The directive prefix is `//go4mini:`** (G5; owner: "I agree with //go4mini"). It
   is a Go directive (`//name:`, no space), kept out of godoc since Go 1.19; `//@` would show in docs.
 
+Dependencies without contracts (owner, 2026-12-21); the four layers are in verification.md.
+
+- **DD-31 · 2026-12-21** 🔒 **Implicit obligations are proved in every module** (layer 1; owner: "yes all
+  modules"). Bounds, nil, divide and shift checks are proved from the code alone, across module boundaries
+  (whole program, O-23); a check proved in a dependency is removed as in the main module. Unproved ones keep
+  Go's check (DD-26), so a dependency that cannot be proved is never less safe than under `gc`.
+- **DD-32 · 2026-12-21** 🔒 **External contracts, pinned by version; go4mini ships the standard library's**
+  (layer 3; owner: "yes" to both). Contracts for another module's functions live in a file in the user's module,
+  attached by name and pinned to that module's version, checked against its `go.sum` hash. They are proved
+  against the dependency's source, never assumed; after an upgrade they are re-proved, and a failure warns
+  (DD-26). go4mini ships such contracts for the standard library, proved against the Go version DD-17 targets.
+  Items O-100, O-101.
+- **DD-33 · 2026-12-21** 🔒 **Contract inference is an available tool** (layer 2; owner: "I agree that needs to
+  be an available tool"). The compiler infers simple contracts from a function's body; inference is untrusted
+  and each inferred fact passes the kernel as a certificate. It serves DD-32's goals: it drafts external and
+  standard-library contracts, and strengthens DD-31 at call sites. Item O-102.
+
 ## 🗓️ OWNER: questions still open
 
 New ones are added here as they come up (for example the trust model, O-63).
@@ -125,4 +142,9 @@ New ones are added here as they come up (for example the trust model, O-63).
 - **G6** 🗓️ (2026-12-21, from DD-26) Should `-strict` reach modules other than the main one? Proposed form, after
   `-gcflags=pattern=…`: `-strict=./...` the default, `-strict=example.com/lib/...` or `-strict=all` to add
   others. Only a dependency's own explicit contracts would be added; the main module's calls into it are
-  already covered. Not decided; does not block O-99.
+  already covered. With DD-32, a pattern would also check the user's external contracts for that module.
+  Not decided; does not block O-99.
+- **G7** 🗓️ (2026-12-21, layer 4; owner: "a future discussion") Code go4mini cannot reason about: assembly,
+  cgo (O-55), `go:linkname`, much of `unsafe`, `reflect`, host calls. A contract there can only be assumed. Raised
+  so far: mark each assumption explicitly and list it in the trusted-base note (O-97); testing (fuzzing, O-75's
+  cross-runs) is evidence, not proof. A discussion like O-55's comes first; nothing is designed before it.
