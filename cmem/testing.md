@@ -44,6 +44,8 @@ one step, by the first word of its name (`--list` names them): for checking one 
   purpose: `--update` on that platform (linux-x64 in WSL), committed with the reason. When the gate says this
   platform's line differs from its build, record it. It stands in for O-81 until the compiler exists.
 - Never put a `.go` file under `out/`: it is gitignored but inside the module, and `go vet ./...` compiles it.
+- Never point `GOTMPDIR` or `TMPDIR` at the project drive on mac-arm64: `go test` cannot run binaries linked
+  there (platforms.md). Go's and TinyGo's caches stay in their host defaults (working-rules § Portability).
 - Every new test is inverted once (break the code on purpose, watch it fail for the right reason).
 - Build outputs go to `out/` (gitignored). Baselines (2026-12-21): unit 3 wasm (the validator and decoder, O-93), 4 VM, 14 WASI and 13 CLI tests; compat 8
   subtests, 1 files subtest and 72 wasi-testsuite subtests (TestWASITestsuite); scripts 23 tests.

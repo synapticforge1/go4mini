@@ -22,7 +22,7 @@ Last verified: 2026-12-17. The workspace skeleton (`../workspace/cmem/layout-and
 | `CHANGELOG.md`, `api-surface.txt` | yes | release notes (arm a release); the CLI surface (release.md) |
 | `cmem/` | yes | project memory; `cmem/local/` and `cmem/review-issues.md` are not |
 | `upstream/` | no | reference clones (TinyGo v0.45.0) |
-| `out/` | no | build outputs and test logs |
+| `out/` | no | build outputs and test logs; Claude's scratch files (working-rules § Portability) |
 | `CLAUDE.md` | no | the pointer to `cmem/STATE.md` and `cmem/INDEX.md` |
 
 ## Decisions in the layout (the agent's, 2026-12-17; implementation detail, not an owner call)

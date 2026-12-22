@@ -65,11 +65,33 @@ They are linked, not copied: `working-rules.md`, `tooling-rules.md` (rules 1 to 
 - One subject per file, summary and last-verified date on top; open and closed never share a file.
 - The root `CLAUDE.md` is untracked and points at `STATE.md` and `INDEX.md` only.
 
+## Portability (🔒 owner, 2026-12-21)
+
+- 🔒 "All of this projects information shall not remain on the machine the usb is plugged into. It shall remain
+  on the usb and portable at all times." Everything the project keeps lives in the repository on the drive:
+  sources, `cmem/`, records, and any file that cannot be rebuilt (a probe, a note, a fetched list's pin).
+- 🔒 **Built binaries may stay on the host; what builds them may not** (owner, same day, clarified: "the built
+  binaries do not need to be on the usb, as long as the project files need to rebuild it on the machine the usb
+  moves to can also build the same project there"). Go's and TinyGo's caches, test binaries and temporary build
+  folders may stay on the host. Every input a build or the gate needs is on the drive, so the same project
+  builds on whichever machine the drive moves to. The test: on a fresh machine, the drive alone (plus the
+  toolchains, next) rebuilds everything that was deleted from the host. Today the only outside input is the
+  wasi-testsuite, fetched by pinned hash into `out/` on the drive; `go.mod` requires no modules.
+- 🔒 **Toolchains are installed on each machine, not carried on the drive** (owner, 2026-12-21), at the versions
+  the drive names: Go 1.27.5 (pinned in `release.yml`; `go.mod` says 1.27), TinyGo 0.45.0, Bun 1.4.5. A machine
+  on another version says so in `platforms.md`'s Tested-on column (mac-arm64 has Go 1.27.4, 2026-12-21).
+  Optional, outside the gate: `wasm-tools` to convert the spec testsuite (vm.md, O-74).
+- **Claude's own scratch files** (commit messages, probes, notes) go under `out/` on the drive, never the
+  session scratchpad on the host. Anything worth keeping is in the repository or `out/`, never only on the host.
+- **Outside the project's reach** (Claude Code's transcripts under the host user's `.claude/projects`, the
+  editor's workspace state): not build files, so not to be left on a host; what to do with them is the
+  owner's, and the session that finds new ones lists them for the owner.
+
 ## Privacy (🔒 owner; workspace `working-rules.md` § Records)
 
 - No secrets and no personal information in anything committed: no tokens, no email addresses, no machine
   names, no machine-specific paths (a user profile, the project drive, scoop or AppData). Use repo-relative
-  paths, env vars or placeholders (`<repo-root>`, `<scratchpad>`). Real paths go in the gitignored `cmem/local/`.
+  paths, env vars or placeholders (`<repo-root>`, `<scratch>`). Real paths go in the gitignored `cmem/local/`.
 - The one exception: the maintainer contact as the git commit address (and one place in `cmem/` if wanted).
 - Scan before committing memory: `git grep -I -n -i -E '[A-Za-z]:[\\/]+(Programs|Users|scoop|tools)[\\/]|/[a-z]/(Programs|Users)/'`,
   and again with `-a` once binaries are committed.
