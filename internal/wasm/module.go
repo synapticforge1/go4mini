@@ -91,7 +91,7 @@ type Global struct {
 // ConstExpr is a constant expression: one value-producing instruction (the decoder accepts the forms below).
 type ConstExpr struct {
 	Op    byte   // 0x41 i32.const, 0x42 i64.const, 0x43 f32.const, 0x44 f64.const, 0x23 global.get, 0xD0 ref.null, 0xD2 ref.func
-	Value uint64 // the constant's bits, or the global or function index
+	Value uint64 // the constant's bits, the global or function index, or ref.null's reference type
 }
 
 // Element segment modes.

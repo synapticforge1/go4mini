@@ -1,12 +1,18 @@
 # vm.md: the go4mini VM as built (item O-08, first increment)
 
-Last verified: 2026-12-17, go1.27.5, TinyGo 0.45.0, win-x64 (WASI also linux-x64). What exists in `internal/`, how it works, and what
+Last verified: 2026-12-17, go1.27.5, TinyGo 0.45.0, win-x64 (WASI also linux-x64); the validator 2026-12-21, mac-arm64. What exists in `internal/`, how it works, and what
 it does not do yet. The design it grows into is architecture.md; the gaps below map to open items.
 
 ## Packages
 
 - `internal/wasm`: the binary decoder (`Decode`) and the module types. Checks section structure and order,
-  LEB128 ranges, element formats 0 to 7, data formats 0 to 2. Rejects shared memory and memory64.
+  LEB128 ranges, UTF-8 names (custom sections' too), element formats 0 to 7, data formats 0 to 2. Rejects
+  shared memory and memory64.
+- `internal/wasm/validate.go` (O-93, 2026-12-21): `Validate`, written from the spec's validation algorithm alone
+  (DD-25): module rules (limits, indices, constant expressions, exports, start, segments, data count) and every
+  body (a stack of operand types, a stack of control frames). It covers what the VM runs and refuses the rest,
+  v128 included; global.get in a constant expression follows spec 3.0 (any earlier immutable global).
+  `vm.Instantiate` calls it first, so `compile.go` only sees valid modules and is not relied on for safety.
 - `internal/vm`: `compile.go` turns each function body into a flat instruction list; `exec.go` interprets it;
   `instance.go` instantiates (imports, globals, memory, tables, segments, start) and exposes `Call`.
 - `internal/wasi`: WASI preview 1 host: args, environ, clocks, stdio, random_get, poll_oneoff (clocks; an fd
@@ -78,10 +84,30 @@ it does not do yet. The design it grows into is architecture.md; the gaps below 
 - Inverted (working-rules § gate): `f64.min` made `max` and `i32.add` made `sub` on a copy; unit tests failed
   with `min(0, -0) = 0; want -0` and a wrong `sum(100)`; the TinyGo programs trapped. Source restored, cmp equal.
 
+## The validator, measured (O-93, 2026-12-21, mac-arm64, go1.27.4, TinyGo 0.45.0)
+
+- Spec testsuite, by a local probe (not in the gate; O-74 makes it one): the 257 `.wast` files of wasmtk's copy
+  of WebAssembly/testsuite, converted by `wasm-tools json-from-wast` 1.263.0 into `out/`; every binary module
+  through `Decode` and `Validate`. 2,708 `assert_invalid`: all refused (466 by the decoder, 2,242 by the
+  validator; the validator's reasons agree with the spec's). 711 binary `assert_malformed`: all refused.
+  2,489 valid modules: 1,501 load; the other 988 each use a feature the VM lacks: SIMD 420, memory64 227, GC
+  types 197, several memories 83, exceptions 20, table initialisers 20, tail calls and function references 11,
+  extended constants 9; and one reads an imported global in an element expression (no imported globals yet).
+- The probe found three decoder gaps, fixed here: names were not checked for UTF-8 (528 cases); a custom
+  section's name was not read at all, so a bad name length passed (3); the tenth byte of a signed 64-bit
+  LEB128 was not checked for unused bits (5). And `ref.null`'s type was dropped; it is now kept in
+  `ConstExpr.Value`, and a null element of the wrong type is refused by the decoder (`Elem` keeps no types).
+- Size: the VM alone as wasip1 grew 32,706 bytes (344,474 to 377,180, +9.5%), the whole command 32,746
+  (371,497 to 404,243). Code 29.1 KB, data 1.8 KB (messages), names 1.7 KB. TinyGo inlines `Validate`'s body
+  into the run wrapper (+17.6 KB); each stack helper costs 400 to 1,000 bytes. Marking the helpers and the
+  dispatch `//go:noinline` saved only 790 bytes. Not yet tried: a table-driven dispatch.
+- Inverted: the operand type check, the UTF-8 check and the 64-bit LEB128 check disabled on a copy; the unit
+  tests failed on each; source restored, cmp equal.
+
 ## Known gaps (each is an item)
 
-- No full validator: the compiler checks stack heights and indices, not types (O-73, O-74). Do not load
-  untrusted modules until the validator and the spec testsuite pass.
+- The spec testsuite is not in the gate yet (O-74); the lowered form is not re-checked (O-94). The decoder
+  refuses some valid forms it does not need yet (global.get in element expressions).
 - go4mini built by TinyGo (not shipped: users `go install`) checks a path, then uses it in a second host call:
   a host process that swaps a directory for a symlink in between can lead the program out of its preopen
   (O-48). Built by Go, `os.Root` closes this on every OS. A symlink's own times only on Linux built by Go.

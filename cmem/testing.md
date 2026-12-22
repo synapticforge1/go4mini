@@ -13,7 +13,7 @@ one step, by the first word of its name (`--list` names them): for checking one 
 | unit | `go test ./internal/... ./cmd/... -count=1` | exit 0; includes the surface test (release.md) |
 | wasi-testsuite | `bun scripts/wasi-testsuite.ts` | the pinned files are in `out/wasi-testsuite`, each sha256 equal to `tests/wasi-testsuite.lock` |
 | compat | `go test ./tests -count=1`, `GO4MINI_REQUIRE_TINYGO=1`, `GO4MINI_REQUIRE_WASI_TESTSUITE=1` | exit 0; 8 + 1 + 72 subtests; no TinyGo or suite is a failure |
-| size | `bun scripts/size-gate.ts` | the VM alone and the whole command, as wasip1, within `tests/size-ceiling.txt` |
+| size | `bun scripts/size-gate.ts` | the VM alone and the whole command, as wasip1, within the largest line for each in `tests/size-ceiling.txt` |
 | scripts | `bun test scripts/` | exit 0 (16 tests of `ci-release.ts` against a mock GitHub, proxy and sumdb; 7 of the review check) |
 | memory | `bun scripts/check-cmem.ts` | exit 0 |
 | privacy | `git grep` over tracked and untracked files, and every commit message | no machine path, no address but allowed ones (below); `cmem/review-issues.md` and `cmem/local/` untracked |
@@ -35,13 +35,15 @@ one step, by the first word of its name (`--list` names them): for checking one 
   commit trailer's no-reply address.
 - Privacy: personal tokens are extra patterns in `cmem/local/privacy-patterns.txt` (gitignored, one extended regex
   a line); without the file the step says it ran the generic patterns only.
-- Size ceilings, one line per artifact and platform ID: `go4mini-vm.wasm` is `internal/probe/vmrun`, the VM and
-  WASI alone (what ships with a program); `go4mini-cli.wasm` is the whole command. A wasm build is byte-identical
-  between runs on one host, but TinyGo's builds differ by host: linux-x64 is 24 bytes bigger than win-x64 in the
-  Code section (2026-12-17, O-47; 16 at O-44; measure linux-x64 in WSL). A ceiling only moves on purpose: `--update` on that
-  platform, committed with the reason. When the gate says an artifact is under its ceiling, lower it. It stands
-  in for O-81 until the compiler exists.
+- Size: `tests/size-ceiling.txt` records each tested platform's size, one line per artifact and platform ID:
+  `go4mini-vm.wasm` is `internal/probe/vmrun`, the VM and WASI alone (what ships with a program);
+  `go4mini-cli.wasm` is the whole command. 🔒 **The ceiling is the worst of the platforms tested** (owner,
+  2026-12-21): the largest line for the artifact; a build on any platform over it fails. A wasm build is
+  byte-identical between runs on one host, but TinyGo's builds differ by host (2026-12-17, O-47: linux-x64 24
+  bytes bigger than win-x64; 2026-12-21, on `main`: mac-arm64 9 smaller than win-x64). A line only moves on
+  purpose: `--update` on that platform (linux-x64 in WSL), committed with the reason. When the gate says this
+  platform's line differs from its build, record it. It stands in for O-81 until the compiler exists.
 - Never put a `.go` file under `out/`: it is gitignored but inside the module, and `go vet ./...` compiles it.
 - Every new test is inverted once (break the code on purpose, watch it fail for the right reason).
-- Build outputs go to `out/` (gitignored). Baselines (2026-12-17): unit 4 VM, 14 WASI and 13 CLI tests; compat 8
+- Build outputs go to `out/` (gitignored). Baselines (2026-12-21): unit 3 wasm (the validator and decoder, O-93), 4 VM, 14 WASI and 13 CLI tests; compat 8
   subtests, 1 files subtest and 72 wasi-testsuite subtests (TestWASITestsuite); scripts 23 tests.
