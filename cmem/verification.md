@@ -77,6 +77,21 @@ Settled in a Claude Code session; the decision text is in `design-decisions.md`.
   nothing, and `//go4mini:` is a real Go directive.
 - **G6** (open) whether `-strict` may reach other modules; see `design-decisions.md`.
 
+## Dependencies without contracts: four layers (owner, 2026-12-21)
+
+A dependency that cannot be proved is never unsafe: it keeps Go's checks (DD-26). What is lost is size and
+assurance, so the question is how much can be proved without the dependency's author.
+
+1. **Implicit obligations** need no contracts and are proved in every module (DD-31). The whole program is
+   compiled at once, so a caller's facts reach the callee: most of the size payoff is here.
+2. **Inferred contracts** (DD-33, O-102): facts drawn from a body (`result >= 0`, `len(result) == len(s)`),
+   untrusted and kernel-checked; they strengthen layer 1 and draft layer 3's files.
+3. **External contracts** (DD-32, O-100, O-101): written in the user's module for another module's functions,
+   like TypeScript's type stubs for JavaScript, but proved against the source, not assumed; pinned by version.
+   The standard library's ship with go4mini.
+4. **Code with nothing to reason about** (assembly, cgo, `go:linkname`, much of `unsafe`, `reflect`, host
+   calls): a contract can only be assumed. A future discussion (G7).
+
 ## Published modules: Go and TinyGo ignore contracts (checked 2026-12-21)
 
 A module with `//go4mini:` contracts is ordinary Go to other toolchains (DD-23). Go 1.27.4 (darwin/arm64): `gofmt`
