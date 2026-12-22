@@ -75,7 +75,10 @@ Settled in a Claude Code session; the decision text is in `design-decisions.md`.
   build, gives speed without trusting anything cached.
 - **G5 → DD-30** Gobra's `//@` was read as prior art; its semantics differ, so matching its prefix gains
   nothing, and `//go4mini:` is a real Go directive.
-- **G6** (open) whether `-strict` may reach other modules; see `design-decisions.md`.
+- **G6 → DD-34** `-strict` may reach other modules; where a module has no contracts, inference supplies them.
+  Inferred contracts hold for their own body by construction, so under `-strict` they add two things: their
+  `requires` checked at the user's call sites ("your code never makes the library panic"), and the module's
+  uncovered implicit obligations reported as errors.
 
 ## Dependencies without contracts: four layers (owner, 2026-12-21)
 
