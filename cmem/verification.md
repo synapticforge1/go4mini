@@ -77,6 +77,19 @@ Settled in a Claude Code session; the decision text is in `design-decisions.md`.
   nothing, and `//go4mini:` is a real Go directive.
 - **G6** (open) whether `-strict` may reach other modules; see `design-decisions.md`.
 
+## Published modules: Go and TinyGo ignore contracts (checked 2026-12-21)
+
+A module with `//go4mini:` contracts is ordinary Go to other toolchains (DD-23). Go 1.27.4 (darwin/arm64): `gofmt`
+and `go vet` clean, builds and runs, `go doc` hides the directives. TinyGo 0.45 by source: its compiler collects
+only `//go:` and `//export ` comments (`compiler/symbol.go`); not run, as TinyGo is on the Windows machine.
+They see no proofs and no warnings and keep Go's checks; behaviour is unchanged (DD-26).
+
+- **A proof holds in go4mini's model only.** go4mini's layout is 64-bit `gc`'s (O-30), so `int` is 64 bits in
+  proofs. On 32-bit targets (TinyGo on microcontrollers, Go on `386` or `arm`) a proved fact about `int`, such as
+  "no overflow", may not hold; the code still runs as Go. Contracts on sized types carry over.
+- **Anything go4mini-only stays behind build constraints**: files tagged for go4mini's own GOOS/GOARCH pair
+  (O-20), which Go and TinyGo skip. Contracts themselves need none.
+
 ## New work (V-1 to V-7 are O-93 to O-99 in open-work.md)
 
 - **V-1** (with O-73) Validator from scratch (DD-25), as a pass over the decoded module before `compile.go`;
