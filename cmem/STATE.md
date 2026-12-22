@@ -1,11 +1,11 @@
 # STATE: go4mini
 
-Updated: 2026-12-17, O-92 the review set's slots filled, merged and pushed; tier 3 confirmed
+Updated: 2026-12-21, verification.md (the Rattle study) recorded: DD-23 to DD-25, G1 to G5, O-93 to O-99
 
 ## Version
 - Released: nothing
 - `main` pushed to GitHub with O-92 (2026-12-17); O-47's release.yml run 50198850745 was green (checks only)
-- Working branch: `main` (O-92 merged with the owner's go)
+- Working branch: `docs/verification-handoff` (one commit, not merged or pushed; waits on the owner)
 
 ## Now
 - The VM exists (vm.md): wasm decoder, compiler to a flat form, explicit-stack interpreter, WASI preview 1
@@ -15,7 +15,9 @@ Updated: 2026-12-17, O-92 the review set's slots filled, merged and pushed; tier
   whole command 371,506 (files cost the VM 60 KB, hardening 27 KB more; vm.md). Speed not measured.
 - The gate is local, one command: `bun scripts/gate.ts` (testing.md). CI only publishes (release.md):
   bump.ts → release.ts (pushes main) → CI tags, makes the page, reads the Go proxy back.
-- Decisions DD-01 to DD-22 all decided (design-decisions.md); reuse plan in reuse-audit.md.
+- Decisions DD-01 to DD-25 decided (design-decisions.md); reuse plan in reuse-audit.md.
+- Verification design (verification.md, from a study of Rattle): contracts in comments, compiler-made
+  certificates, a region checker in the compiler, a validator from scratch. Items O-93 to O-99; nothing built.
 - CLI: `wasm run [--env, --dir, --max-memory-pages, --max-call-depth]`, `inspect`, `version`, `help` (api-surface.txt).
 - Owner asked about a CLI REPL: recorded as O-65 (needs the compiler in-process; the VM side is ready).
 
@@ -28,12 +30,13 @@ Updated: 2026-12-17, O-92 the review set's slots filled, merged and pushed; tier
 ## Next
 1. O-12 closes with the first release's green run; before it, "review" (the five classes, review-process.md).
 2. O-48 (deferred): the TinyGo build's `openat` walk, so it too holds its preopens against a racing process.
-3. O-73 / O-74: a real validator and the spec testsuite, before any untrusted module is loaded.
+3. O-73 / O-74: a real validator (O-93, from scratch) and the spec testsuite, before any untrusted module.
 4. O-05: the extension spike (goroutine switch native vs asyncify-lowered), measured.
 5. O-02 / O-03: the gap corpus; then O-20 / O-21, the start of go4mini's own compiler.
 
 ## Waiting on owner
-- Nothing.
+- G1 to G5 (design-decisions.md § OWNER): the contract and proof questions; they block O-99 only.
+- Merging `docs/verification-handoff` to `main`, and pushing.
 
 ## Read next
 - vm.md: the VM as built
