@@ -5,7 +5,7 @@ Updated: 2026-12-21, O-93 the validator on `feat/o93-validator`; size ceiling = 
 ## Version
 - Released: nothing
 - `main` pushed to GitHub with O-92 (2026-12-17); O-47's release.yml run 50198850745 was green (checks only)
-- Working branch: `feat/o93-validator` (whole gate passes on mac-arm64; not merged until the owner says so)
+- Working branch: `main` (`feat/o93-validator` merged and pushed with the owner's go, 2026-12-21)
 
 ## Now
 - The VM exists (vm.md): wasm decoder, compiler to a flat form, explicit-stack interpreter, WASI preview 1
