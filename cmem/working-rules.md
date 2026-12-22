@@ -68,18 +68,17 @@ They are linked, not copied: `working-rules.md`, `tooling-rules.md` (rules 1 to 
 ## Portability (🔒 owner, 2026-12-21)
 
 - 🔒 "All of this projects information shall not remain on the machine the usb is plugged into. It shall remain
-  on the usb and portable at all times." Everything the project keeps lives in the repository on the drive.
-- **Caches on the drive:** the gate gives every spawned step `scripts/usbenv.ts`'s environment: Go's build and
-  module caches and TinyGo's cache under `out/_cache`, `out/_gopath`, `out/_home` (gitignored; `_` keeps their
-  `.go` files out of `./...`). Run `go` and `tinygo` by hand the same way: `bun scripts/usbenv.ts go test ...`.
-  Never a bare `go` or `tinygo` command: it fills the host's caches.
-- **Temporary files** cannot live on the drive while tests run (platforms.md, exFAT note): `usbenv.ts` makes a
-  fresh host folder per process and removes it on exit, failure included. Nothing stays behind.
-- **Claude's own scratch files** go under `out/` on the drive, not the session scratchpad on the host; a file
-  that must be on the host for a moment is deleted in the same command.
+  on the usb and portable at all times." Everything the project keeps lives in the repository on the drive:
+  sources, `cmem/`, records, and any file that cannot be rebuilt (a probe, a note, a fetched list's pin).
+- 🔒 **Build files may stay on the host** (owner, same day: "build files do not need to be on the usb, as long as
+  those files can be rebuilt from the project files on the usb on a system that the usb moves to"): Go's and
+  TinyGo's caches, test binaries, temporary build folders. The test: deleting them loses nothing that the
+  repository on the drive cannot make again on another machine.
+- **Claude's own scratch files** (commit messages, probes, notes) go under `out/` on the drive, never the
+  session scratchpad on the host. Anything worth keeping is in the repository or `out/`, never only on the host.
 - **Outside the project's reach** (Claude Code's transcripts under the host user's `.claude/projects`, the
-  editor's workspace state, git's global configuration): what to do with them is the owner's; the session
-  that finds new ones lists them for the owner.
+  editor's workspace state): not build files, so not to be left on a host; what to do with them is the
+  owner's, and the session that finds new ones lists them for the owner.
 
 ## Privacy (🔒 owner; workspace `working-rules.md` § Records)
 

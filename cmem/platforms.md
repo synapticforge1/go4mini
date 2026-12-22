@@ -25,8 +25,8 @@ A role in parentheses is the machine that will cover the platform; it has not ru
 
 - mac-arm64, the project drive (exFAT, mounted through macOS's fskit; 2026-12-21): a test binary that `go test`
   links into a temporary folder on the drive fails to run ("exec format error"); `go build -o` onto the drive
-  works (it links on the host and copies). So temporary files stay on the host for the length of a run
-  (`scripts/usbenv.ts`); the caches are on the drive.
+  works (it links on the host and copies). Found while trying to keep caches on the drive; build files stay on
+  the host instead (working-rules § Portability), and Go's temporary folder is left at its default.
 - 64-bit hosts only (workspace rule). `wasm32` is go4mini's output, not a host platform.
 - What differs per OS in go4mini's code, each file tagged by its build constraint: `internal/wasi/stat_unix.go`
   (linux), `stat_darwin.go`, `stat_windows.go` (opens a file to read its identity), `stat_other.go`;

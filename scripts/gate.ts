@@ -15,14 +15,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, git, run } from "./lib.ts";
-import { usbEnv } from "./usbenv.ts";
 
 type Step = { name: string; check: () => { ok: boolean; out: string } };
 
-// Every spawned step keeps its caches and temporary files on the repository's drive (usbenv.ts); the privacy
-// step's git calls do not get that environment.
 const cmd = (argv: string[], env: Record<string, string> = {}) => () => {
-  const r = run(argv, { env: { ...usbEnv(), ...env } });
+  const r = run(argv, { env });
   return { ok: r.code === 0, out: r.out };
 };
 
