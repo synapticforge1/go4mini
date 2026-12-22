@@ -9,7 +9,7 @@ Last verified: 2026-12-17 (O-92). The platform IDs, status values, machine roles
 | `win-x64` | `windows/amd64` | `tested`: the whole gate (2026-12-17, O-47) | dev machine |
 | `win-arm64` | `windows/arm64` | `pending`: no test machine yet | (arm64 Mac + Parallels 26 guest) |
 | `mac-x64` | `darwin/amd64` | `pending`: no test machine yet | (Intel Mac) |
-| `mac-arm64` | `darwin/arm64` | `pending`: every gate step but size (no ceiling yet), 2026-12-21, O-93 | arm64 Mac |
+| `mac-arm64` | `darwin/arm64` | `tested`: the whole gate (2026-12-21, O-93; Go 1.27.4, TinyGo 0.45.0) | arm64 Mac |
 | `linux-x64` | `linux/amd64` | `pending`: WASI unit tests and wasi-testsuite run, not the whole gate | dev machine, WSL |
 | `linux-arm64` | `linux/arm64` | `pending`: no test machine yet | (arm64 Mac + Parallels 26 guest) |
 
