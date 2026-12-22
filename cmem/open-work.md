@@ -110,6 +110,10 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-73** The wasm runtime is the VM (DD-11): validator, interpreter, WASI, for standard and extended modules.
   The validator is O-93 (written from scratch, DD-25); the lowered form is re-checked by O-94.
 - **O-74** Conformance: the WebAssembly spec testsuite (wasmtk vendors it; read it by path, read-only).
+  Started by O-93's local probe (vm.md: every invalid and malformed binary module refused): text files
+  converted by `wasm-tools json-from-wast` into `out/spec/`, the probe kept there as `specprobe_test.go.txt`.
+  Left: a pinned, scripted conversion like `wasi-testsuite.ts`, the probe as a gate test with an expected-
+  refusals list, and running each valid module's assertions, not only loading it.
 - **O-75** Cross-run gate: the same `.wasm` on go4mini's runtime, wazero, wasmrt and wazmrt.
 - **O-76** Toolkit commands like wasmtk's: `validate`, `wat`, a size report (`inspect` exists since O-13).
 
