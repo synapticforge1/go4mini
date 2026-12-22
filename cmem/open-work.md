@@ -1,6 +1,6 @@
 # open-work.md: the scope, as open items
 
-Last verified: 2026-12-17. The full list of what go4mini needs, scoped in the first session. The VM's first
+Last verified: 2026-12-21. The full list of what go4mini needs, scoped in the first session. The VM's first
 increment is built (O-08, closed; vm.md); everything listed here is still open.
 IDs are stable: when an item closes it moves to `archive/` with its ID. The shape is in architecture.md; the
 decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused in reuse-audit.md.
@@ -31,10 +31,12 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
   merges GOROOT with its overlay packages as TinyGo does, under its own GOOS/GOARCH pair.
 - **O-21** Front end (DD-15): `go/types` + SSA, generics instantiated, range-over-func, all of the language
   through the target Go version.
-- **O-22** go4mini IR: typed SSA, its verifier, a text dump for tests.
+- **O-22** go4mini IR: typed SSA, its verifier, a text dump for tests. The verifier carries obligations (O-95)
+  and the region checker (O-96); read verification.md first.
 - **O-23** Whole-program dead-code elimination, including methods reachable only through interfaces or
   reflect (`MethodByName` keeps all exported methods of reachable types, as `gc`'s linker does).
 - **O-24** Escape analysis on the IR, with a `-m`-style report diffable against `go build -gcflags=-m`.
+  Its arena placements are proposals that the region checker confirms (DD-24, O-96).
 - **O-25** Package initialisers evaluated at compile time where possible, as TinyGo's `interp` does.
 - **O-26** Go when it is not installed (asked by the owner 2026-12-17; decide before O-20). Compiling needs an
   installed Go (DD-06: GOROOT's library, the `go` command's modules). Proposed: go4mini finds the Go that DD-17
@@ -106,6 +108,7 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-71** Encoder / assembler in Go; WAT text in and out for tests (DD-18).
 - **O-72** WASI preview 1 host interface; the `.wit` sidecar per the loaders' SPEC.
 - **O-73** The wasm runtime is the VM (DD-11): validator, interpreter, WASI, for standard and extended modules.
+  The validator is O-93 (written from scratch, DD-25); the lowered form is re-checked by O-94.
 - **O-74** Conformance: the WebAssembly spec testsuite (wasmtk vendors it; read it by path, read-only).
 - **O-75** Cross-run gate: the same `.wasm` on go4mini's runtime, wazero, wasmrt and wazmrt.
 - **O-76** Toolkit commands like wasmtk's: `validate`, `wat`, a size report (`inspect` exists since O-13).
@@ -117,6 +120,20 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
   on the same run with the installed toolchains; embedded executable vs native, standard `.wasm` vs `wasip1`.
 - **O-82** Platforms: the six workspace IDs; `platforms.md` matrix; `win-x64` first (the dev machine).
 - **O-83** Benchmarks: start time, throughput, memory against `gc` and TinyGo; measured, never assumed.
+
+## Verification (verification.md; DD-23 to DD-25; added 2026-12-21)
+
+- **O-93** (with O-73; verification.md V-1) Validator from scratch (DD-25), as a pass over the decoded module
+  before `compile.go`; `compile.go` is then treated as untrusted.
+- **O-94** (with O-73; V-2) Check the lowered form: after `compile.go`, re-check branch targets, stack heights
+  and slot types against the module. Gate-only unless the owner says otherwise (DD-20).
+- **O-95** (with O-22; V-3) Obligation records in the IR verifier; a `-m`-style report of proved / residual
+  counts.
+- **O-96** (with O-22, O-24; V-4) The region checker (DD-24); plus a gate mode that poisons freed arenas.
+- **O-97** (V-5) A trusted-base note, like Rattle's THREAT_MODEL.md; feeds O-63.
+- **O-98** (with DD-12, O-46; V-6) Self-build fixpoint: once go4mini builds the VM, two successive self-builds
+  must match byte for byte. O-75's cross-run is the differential form of the same check.
+- **O-99** (V-7) The proof kernel and contract parser; waits on owner questions G1 to G5 (design-decisions.md).
 
 ## Workspace items
 

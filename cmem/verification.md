@@ -1,0 +1,83 @@
+# verification.md: contracts, proofs and validation, after a study of Rattle
+
+Last verified: 2026-12-21. From a claude.ai session with the owner (2026-12-20 to 21). Nothing here is built.
+Read before O-22, O-24, O-73 or O-74, or any work on contracts. Decisions marked 🔒 were made by the owner in that
+session; the G items are open owner questions.
+
+## Handoff: done 2026-12-21
+
+Indexed in `INDEX.md`; DD-23 to DD-25 and G1 to G5 recorded in `design-decisions.md`; V-1 to V-7 added to
+`open-work.md` as O-93 to O-99 (§ Verification). The open-work items are the live copy; this note keeps the reasons.
+
+## The source: Rattle
+
+Anthropic's Rattle (github.com/anthropics/rattle, Apache-2.0, research preview, unmaintained, x86-64 Linux only):
+a Rust-like, dependently typed language. Functions carry `requires` / `ensures` contracts in AnTT, its own proof
+assistant. Each operator (overflow, index, divide, shift, cast, NaN) is a proof obligation, not a runtime check.
+The borrow checker and proof generator are untrusted; AnTT checks their output. Proofs are about MIR, and a
+backend theorem carries them to the executable; the front end is trusted. The compiler self-hosts until two O3
+builds match byte for byte. `docs/THREAT_MODEL.md` lists the trusted base and known holes.
+Reading it is free; copying any of it runs the adoption checklist (`third_party/LICENSES.md`).
+
+What carries over is the structure, not the proof machinery: an untrusted generator with a small trusted checker,
+operators as obligations, a written trusted base, and a self-build fixpoint.
+
+## Decided (owner, 2026-12-21)
+
+- **DD-23** 🔒 **Contracts live in comments**, so every go4mini source stays ordinary Go that `gc` compiles
+  unchanged (DD-06 holds). go4mini's compiler reads them; `gc` ignores them.
+- **DD-24** 🔒 **The region checker is part of the go4mini compiler**, not a gate-only tool. Escape analysis
+  (O-24) proposes arena placements (DD-10); an independent checker in the IR verifier (O-22) confirms that no
+  pointer into a scope arena outlives the scope, before code is emitted.
+- **DD-25** 🔒 **The wasm validator is written from scratch** from the spec's validation algorithm, independent of
+  `internal/vm/compile.go` and of any other runtime's validator (no port, no adoption).
+
+## Proposed design: go4mini's own proof format (v1)
+
+- **Contract language:** Go expressions in directives, parsed with `go/parser.ParseExpr`; names from `go/types`.
+  `//go4mini:requires`, `ensures` (with `result`, `old(x)`), `invariant` (loops), `decreases` (termination),
+  `assert` (an in-body hint, like Rattle's `prove!`). Example:
+
+```go
+//go4mini:requires 0 <= i && i < len(s)
+//go4mini:ensures result >= 0
+func at(s []int, i int) int { return s[i] }
+```
+
+- **Obligations:** generated from the typed SSA IR (O-22): each index, slice, nil dereference, divide, shift,
+  call precondition, `ensures`, loop invariant and arena placement.
+- **Proofs are compiler-made certificates**, never handwritten. v1 is quantifier-free linear integer arithmetic:
+  an unsatisfiable goal carries a Farkas certificate (coefficients that combine the known facts into `0 < 0`).
+  The search (Fourier-Motzkin or simplex) is untrusted; the checker is a multiply-and-sum loop, the trusted
+  kernel (target: a few hundred lines). Region goals use a small rule set over the escape lattice, checked by the
+  same kernel.
+- **Trusted base:** the kernel, the obligation generator, `go/parser` and `go/types`, and the wasm back end (no
+  back-end theorem; see V-2). Written down as V-5.
+- **Size:** the kernel is in the compiler, not the VM; each discharged check is a bounds or nil check removed from
+  the output, so proofs serve DD-20.
+
+## Open owner questions
+
+- **G1** An obligation not proved: keep Go's runtime panic check and warn (proposed default), or fail the build
+  under `-strict`? Should contracts ever fail a build that `gc` accepts?
+- **G2** Arithmetic: specs over unbounded integers with an explicit no-overflow goal wherever code arithmetic
+  feeds a contract (proposed), or machine integers as bitvectors (much harder to certify)? Is wraparound itself
+  (hashes, checksums) ever the thing to prove?
+- **G3** Quantifiers: v1 quantifier-free; v2 a bounded `forall(i, lo, hi, expr)`, which still parses as Go. Is
+  anything needed early that requires them?
+- **G4** Certificates: recompute every build (proposed; nothing cached to trust), or a sidecar cache for speed?
+- **G5** Directive prefix: `//go4mini:` (matches `//go:`), or near Gobra's `//@` (ETH Zurich's Go verifier,
+  prior art to read, not copy)?
+
+## New work (V-1 to V-7 are O-93 to O-99 in open-work.md)
+
+- **V-1** (with O-73) Validator from scratch (DD-25), as a pass over the decoded module before `compile.go`;
+  `compile.go` is then treated as untrusted.
+- **V-2** (with O-73) Check the lowered form: after `compile.go`, re-check branch targets, stack heights and slot
+  types against the module. Gate-only unless the owner says otherwise (DD-20).
+- **V-3** (with O-22) Obligation records in the IR verifier; a `-m`-style report of proved / residual counts.
+- **V-4** (with O-22, O-24) The region checker (DD-24); plus a gate mode that poisons freed arenas.
+- **V-5** A trusted-base note, like Rattle's THREAT_MODEL.md; feeds O-63.
+- **V-6** (with DD-12) Self-build fixpoint: once go4mini builds the VM, two successive self-builds must match
+  byte for byte. O-75's cross-run is the differential form of the same check.
+- **V-7** The proof kernel and contract parser (after G1 to G5 are answered).

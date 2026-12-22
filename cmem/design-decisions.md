@@ -1,6 +1,6 @@
 # design-decisions.md: decisions, the open owner questions, and the reasons
 
-Last verified: 2026-12-17. 🔒 marks an owner decision; 🗓️ OWNER marks a question waiting on the owner.
+Last verified: 2026-12-21. 🔒 marks an owner decision; 🗓️ OWNER marks a question waiting on the owner.
 An agent gathers evidence for a 🗓️ item and stops; it never decides one.
 
 ## Decided
@@ -81,6 +81,27 @@ An agent gathers evidence for a 🗓️ item and stops; it never decides one.
   re-measured like any tool, not merged. Amended 2026-12-17 (owner: "I would rather have no TinyGo notice at
   all"): nothing is taken from TinyGo, not even a one-time port; its loader and build options are written new.
 
+Decided in a claude.ai session with the owner (2026-12-20 to 21), after a study of Anthropic's Rattle; the
+design and reasons are in verification.md.
+
+- **DD-23 · 2026-12-21** 🔒 **Contracts live in comments**, so every go4mini source stays ordinary Go that `gc`
+  compiles unchanged (DD-06 holds). go4mini's compiler reads them; `gc` ignores them.
+- **DD-24 · 2026-12-21** 🔒 **The region checker is part of the go4mini compiler**, not a gate-only tool. Escape
+  analysis (O-24) proposes arena placements (DD-10); an independent checker in the IR verifier (O-22) confirms
+  that no pointer into a scope arena outlives the scope, before code is emitted. Item O-96.
+- **DD-25 · 2026-12-21** 🔒 **The wasm validator is written from scratch** from the spec's validation algorithm,
+  independent of `internal/vm/compile.go` and of any other runtime's validator (no port, no adoption). Item O-93.
+
 ## 🗓️ OWNER: questions still open
 
-- None. New ones are added here as they come up (for example the trust model, O-63).
+New ones are added here as they come up (for example the trust model, O-63). G1 to G5 come from verification.md
+(2026-12-21), with the proposed answers there; they block O-99 (the proof kernel and contract parser).
+
+- **G1** 🗓️ An obligation not proved: keep Go's runtime panic check and warn (proposed), or fail the build under
+  `-strict`? Should contracts ever fail a build that `gc` accepts?
+- **G2** 🗓️ Arithmetic: specs over unbounded integers with an explicit no-overflow goal (proposed), or machine
+  integers as bitvectors? Is wraparound itself (hashes, checksums) ever the thing to prove?
+- **G3** 🗓️ Quantifiers: v1 quantifier-free, v2 a bounded `forall(i, lo, hi, expr)`. Is anything needed early
+  that requires them?
+- **G4** 🗓️ Certificates: recompute every build (proposed; nothing cached to trust), or a sidecar cache?
+- **G5** 🗓️ Directive prefix: `//go4mini:` (matches `//go:`), or near Gobra's `//@`?
