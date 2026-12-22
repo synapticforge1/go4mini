@@ -139,10 +139,16 @@ Dependencies without contracts (owner, 2026-12-21); the four layers are in verif
   inference tool if there is no contract"). Form, after `-gcflags=pattern=…`: `-strict=./...` the default (the
   main module, DD-26), `-strict=example.com/lib/...` or `-strict=all` to add others. A named module is checked
   against its own contracts, else the user's external ones (DD-32), else contracts inferred for it (DD-33).
-  An inferred contract holds for its own body by construction, so what inference adds under `-strict` is, as
-  recorded (owner to confirm): (1) its inferred `requires`, the condition under which the function cannot
+  An inferred contract holds for its own body by construction, so what inference adds under `-strict` is
+  (owner agreed by extending it): (1) its inferred `requires`, the condition under which the function cannot
   panic, must be proved at the main module's call sites; (2) that module's implicit obligations that neither
   proof nor inference covers become errors, where DD-26 keeps them silent. Items O-99, O-102.
+  Each item left unproved comes with a note to the user (owner: "a note to the user will need to be provided
+  describing the need for an inline contract"): where it is, which obligation, and the contract that would
+  prove it, with the fact the search was missing offered as a suggested `requires` or `invariant` (untrusted;
+  it is proved like any other contract once written). In the main module the note asks for an inline
+  `//go4mini:` contract; a dependency's source cannot be edited, so there it names an external contract file
+  (DD-32).
 
 ## 🗓️ OWNER: questions still open
 

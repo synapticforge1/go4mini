@@ -78,7 +78,13 @@ Settled in a Claude Code session; the decision text is in `design-decisions.md`.
 - **G6 → DD-34** `-strict` may reach other modules; where a module has no contracts, inference supplies them.
   Inferred contracts hold for their own body by construction, so under `-strict` they add two things: their
   `requires` checked at the user's call sites ("your code never makes the library panic"), and the module's
-  uncovered implicit obligations reported as errors.
+  uncovered implicit obligations reported as errors. Each comes with a note naming the contract that would prove
+  it: an inline `//go4mini:` contract in the main module, an external contract file for a dependency. An example:
+
+```text
+lib/table.go:42:9: index t.slots[h] not proved: needs h < len(t.slots)
+    add to Lookup:  //go4mini:requires h < len(t.slots)
+```
 
 ## Dependencies without contracts: four layers (owner, 2026-12-21)
 

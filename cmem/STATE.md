@@ -35,7 +35,6 @@ Updated: 2026-12-21, G6 decided (DD-34: `-strict` reaches other modules, with in
 5. O-02 / O-03: the gap corpus; then O-20 / O-21, the start of go4mini's own compiler.
 
 ## Waiting on owner
-- DD-34 (G6): confirm the recorded reading of `-strict` paired with inference (design-decisions.md).
 - G7: how to handle code go4mini cannot reason about (assembly, cgo, unsafe); a future discussion.
 ## Read next
 - vm.md: the VM as built
