@@ -133,7 +133,9 @@ decisions in design-decisions.md (DD-01 to DD-22, all decided); what is reused i
 - **O-97** (V-5) A trusted-base note, like Rattle's THREAT_MODEL.md; feeds O-63.
 - **O-98** (with DD-12, O-46; V-6) Self-build fixpoint: once go4mini builds the VM, two successive self-builds
   must match byte for byte. O-75's cross-run is the differential form of the same check.
-- **O-99** (V-7) The proof kernel and contract parser; waits on owner questions G1 to G5 (design-decisions.md).
+- **O-99** (V-7) The proof kernel and contract parser, as decided in DD-26 to DD-30: `//go4mini:` directives,
+  plain-integer contracts, exact wraparound in code, certificates of Farkas leaves, cuts and case splits.
+  Floats are left out of v1 and revisited when floats are integrated.
 
 ## Workspace items
 
